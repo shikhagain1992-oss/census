@@ -109,13 +109,9 @@ dependencies {
   // implementation(libs.converter.moshi)
   // implementation(libs.firebase.ai)
   implementation(libs.firebase.firestore)
-
-  // Enabled for real authenticated Firebase Firestore cloud sync (linked optionally from SyncScreen;
-  // app startup login remains independent Training Username/Password + 6-digit OTP + PIN).
-  implementation(libs.firebase.auth)
-  implementation(libs.androidx.credentials)
-  implementation(libs.androidx.credentials.play.services)
-  implementation(libs.googleid)
+  // Google Sign-In / Credential Manager dependencies removed so builds succeed without
+  // google-services.json / default_web_client_id. Local Username/Password + OTP + PIN auth
+  // and Room offline storage remain active; Firestore rules remain zero-trust.
   // implementation(libs.firebase.appcheck.recaptcha)
   // implementation(libs.firebase.appcheck.debug)
   implementation(libs.kotlinx.coroutines.android)
