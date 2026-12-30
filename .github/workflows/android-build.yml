@@ -20,10 +20,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
@@ -159,12 +159,6 @@ jobs:
             echo "Android API 37 platform and build-tools are already installed."
           fi
 
-          # Create compatibility symlink for tools expecting platforms/android-37
-          if [ -d "$SDK_DIR/platforms/android-37.0" ] && [ ! -e "$SDK_DIR/platforms/android-37" ]; then
-            ln -s "$SDK_DIR/platforms/android-37.0" "$SDK_DIR/platforms/android-37"
-            echo "Created symlink: platforms/android-37 -> platforms/android-37.0"
-          fi
-
           if ! compgen -G "$SDK_DIR/platforms/android-37*" > /dev/null; then
             echo "::error::Android 37 platform directory missing under $SDK_DIR/platforms"
             ls -la "$SDK_DIR/platforms" || true
@@ -223,7 +217,7 @@ jobs:
             ":app:assembleDebug"
             "--no-daemon"
             "--no-configuration-cache"
-            "-Dorg.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+            "-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8"
             "-Dorg.gradle.workers.max=2"
             "--stacktrace"
           )
@@ -243,9 +237,11 @@ jobs:
             fi
           fi
 
+          set +e
           if [ "$USE_WRAPPER" -eq 1 ]; then
             echo "Building with project Gradle wrapper..."
-            ./gradlew "${GRADLE_ARGS[@]}"
+            ./gradlew "${GRADLE_ARGS[@]}" 2>&1 | tee build-debug-apk.log
+            GRADLE_EXIT=${PIPESTATUS[0]}
           else
             echo "Downloading Gradle ${GRADLE_VERSION} directly..."
             GRADLE_ZIP="/tmp/gradle-${GRADLE_VERSION}-bin.zip"
@@ -256,10 +252,30 @@ jobs:
             rm -rf "$GRADLE_DIR"
             unzip -q "$GRADLE_ZIP" -d /tmp
             rm -f "$GRADLE_ZIP"
-            "$GRADLE_DIR/bin/gradle" "${GRADLE_ARGS[@]}"
+            "$GRADLE_DIR/bin/gradle" "${GRADLE_ARGS[@]}" 2>&1 | tee build-debug-apk.log
+            GRADLE_EXIT=${PIPESTATUS[0]}
+          fi
+          set -e
+
+          if [ "$GRADLE_EXIT" -ne 0 ]; then
+            SUMMARY="$(grep -A 5 -E 'FAILURE:|What went wrong:|Caused by:|^e: ' build-debug-apk.log | head -n 30 | tr '\r\n' ' ' | sed 's/%/%25/g' | cut -c1-1500 || true)"
+            if [ -z "$SUMMARY" ]; then
+              SUMMARY="$(tail -n 20 build-debug-apk.log | tr '\r\n' ' ' | sed 's/%/%25/g' | cut -c1-1500 || true)"
+            fi
+            echo "::error title=Gradle Build Error::${SUMMARY}"
+            exit "$GRADLE_EXIT"
           fi
 
           ls -lh app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload Build Error Log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-debug-apk-log
+          path: build-debug-apk.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
