@@ -83,9 +83,13 @@ fun QuestionFormScreen(
             val s31 = AuthCrypto.normalizeDigits(draft.q31SurvivingSons).toIntOrNull() ?: 0
             val d32 = AuthCrypto.normalizeDigits(draft.q32EverBornDaughters).toIntOrNull() ?: 0
             val s32 = AuthCrypto.normalizeDigits(draft.q32EverBornSons).toIntOrNull() ?: 0
+            val d33 = AuthCrypto.normalizeDigits(draft.q33LastYearDaughters).toIntOrNull() ?: 0
+            val s33 = AuthCrypto.normalizeDigits(draft.q33LastYearSons).toIntOrNull() ?: 0
             when {
                 d32 < d31 -> "প্রশ্ন ৩২ (মোট জন্ম কন্যা) অবশ্যই প্রশ্ন ৩১ (জীবিত কন্যা)-এর সমান বা বেশি হতে হবে।"
                 s32 < s31 -> "প্রশ্ন ৩২ (মোট জন্ম পুত্র) অবশ্যই প্রশ্ন ৩১ (জীবিত পুত্র)-এর সমান বা বেশি হতে হবে।"
+                draft.q5MaritalStatusCode == "2" && d33 > d32 -> "প্রশ্ন ৩৩ (গত ১ বছরে জন্ম কন্যা) প্রশ্ন ৩২ (মোট জন্ম কন্যা)-এর চেয়ে বেশি হতে পারে না।"
+                draft.q5MaritalStatusCode == "2" && s33 > s32 -> "প্রশ্ন ৩৩ (গত ১ বছরে জন্ম পুত্র) প্রশ্ন ৩২ (মোট জন্ম পুত্র)-এর চেয়ে বেশি হতে পারে না।"
                 else -> null
             }
         }

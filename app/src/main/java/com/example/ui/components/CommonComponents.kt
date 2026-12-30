@@ -108,12 +108,13 @@ fun TrainingSimulatorBanner(modifier: Modifier = Modifier) {
         Text(
             text = stringResource(R.string.training_simulator_banner),
             color = SurfaceWhite,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
             textAlign = TextAlign.Center,
+            maxLines = 1,
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(horizontal = 8.dp, vertical = 3.dp)
+                .padding(horizontal = 8.dp, vertical = 1.dp)
         )
     }
 }
@@ -260,7 +261,7 @@ fun SectionCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = SurfaceWhite,
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, BorderNeutral)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
@@ -285,7 +286,7 @@ fun WarningCalloutBox(text: String, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = WarningBg,
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(10.dp),
         border = BorderStroke(1.dp, WarningBorder)
     ) {
         Row(
@@ -394,7 +395,7 @@ fun ManualOutlinedField(
             supportingText = if (!supportingText.isNullOrBlank()) {
                 { Text(supportingText, style = MaterialTheme.typography.labelSmall) }
             } else null,
-            shape = RoundedCornerShape(6.dp),
+            shape = RoundedCornerShape(10.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = CensusBluePrimary,
                 unfocusedBorderColor = BorderNeutral,
@@ -436,7 +437,7 @@ fun ManualDropdown(
                     .heightIn(min = 48.dp)
                     .clickable(enabled = enabled) { expanded = true },
                 color = if (enabled) SurfaceWhite else Color(0xFFF0F2F5),
-                shape = RoundedCornerShape(6.dp),
+                shape = RoundedCornerShape(10.dp),
                 border = BorderStroke(1.dp, if (expanded) CensusBluePrimary else BorderNeutral)
             ) {
                 Row(
@@ -515,7 +516,7 @@ fun ManualCodeDropdown(
                     .heightIn(min = 48.dp)
                     .clickable(enabled = enabled) { openDialog = true },
                 color = if (enabled) SurfaceWhite else Color(0xFFF0F2F5),
-                shape = RoundedCornerShape(6.dp),
+                shape = RoundedCornerShape(10.dp),
                 border = BorderStroke(1.dp, BorderNeutral)
             ) {
                 Row(
@@ -606,7 +607,7 @@ fun PredictiveTextField(
                 onValueChange = onValueChange,
                 placeholder = { Text(placeholder, style = MaterialTheme.typography.bodySmall) },
                 singleLine = true,
-                shape = RoundedCornerShape(6.dp),
+                shape = RoundedCornerShape(10.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = CensusBluePrimary,
                     unfocusedBorderColor = BorderNeutral,
@@ -619,8 +620,8 @@ fun PredictiveTextField(
             IconButton(
                 onClick = { showPicker = true },
                 modifier = Modifier
-                    .border(1.dp, BorderNeutral, RoundedCornerShape(6.dp))
-                    .background(SurfaceWhite, RoundedCornerShape(6.dp))
+                    .border(1.dp, BorderNeutral, RoundedCornerShape(10.dp))
+                    .background(SurfaceWhite, RoundedCornerShape(10.dp))
             ) {
                 Icon(Icons.Default.Search, contentDescription = stringResource(R.string.cd_search), tint = CensusBluePrimary)
             }
@@ -636,7 +637,7 @@ fun PredictiveTextField(
                     .padding(top = 2.dp),
                 color = SurfaceWhite,
                 border = BorderStroke(1.dp, BorderNeutral),
-                shape = RoundedCornerShape(6.dp)
+                shape = RoundedCornerShape(10.dp)
             ) {
                 Column {
                     inlineMatches.forEach { match ->

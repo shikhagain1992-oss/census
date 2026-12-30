@@ -12,6 +12,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.data.local.HouseholdMemberEntity
 import com.example.data.reference.CodeDirectories
+import com.example.data.security.AuthCrypto
 import com.example.ui.components.ManualCheckboxRow
 import com.example.ui.components.ManualCodeDropdown
 import com.example.ui.components.ManualOutlinedField
@@ -30,7 +31,7 @@ internal fun Step6Q23ToQ25(
         draft.q19EconomicActivityCode in listOf("4", "5", "6", "7", "8")
 
     if (showNonEconomic) {
-        SectionCard(title = "প্রশ্ন ২৩: অ-অর্থনৈতিক কাজকর্ম") {
+        SectionCard(title = "প্রশ্ন ২৩: কাজ না করে থাকলে প্রধানত কোন অ-অর্থনৈতিক কাজে যুক্ত?") {
             Text(
                 "দ্রষ্টব্য: ম্যানুয়ালের পৃষ্ঠা ১২০-এর লেখায় 'সাতটি বিভাগের' উল্লেখ থাকলেও তালিকা ও পরিশিষ্ট V-তে ৬টি অপশন রয়েছে।",
                 style = MaterialTheme.typography.labelSmall,
@@ -46,7 +47,7 @@ internal fun Step6Q23ToQ25(
             }
         }
         Spacer(Modifier.height(12.dp))
-        SectionCard(title = "প্রশ্ন ২৪: কাজের সন্ধান বা কাজের জন্য প্রস্তুত কিনা") {
+        SectionCard(title = "প্রশ্ন ২৪: এই ব্যক্তি কি কাজের সন্ধান করছেন বা কাজের জন্য প্রস্তুত?") {
             CodeDirectories.q24SeekingWork.forEach { opt ->
                 ManualRadioRow(
                     label = opt.display,
@@ -59,9 +60,9 @@ internal fun Step6Q23ToQ25(
 
     if (showCommute) {
         if (showNonEconomic) Spacer(Modifier.height(12.dp))
-        SectionCard(title = "প্রশ্ন ২৫: কর্মস্থলে যাতায়াতের দূরত্ব, সময় ও মাধ্যম") {
+        SectionCard(title = "প্রশ্ন ২৫: কর্মস্থলে যাতায়াতের দূরত্ব, সময় ও মাধ্যম কী?") {
             ManualOutlinedField(
-                label = "২৫(ক) একমুখী দূরত্ব (কিমি)",
+                label = "২৫(ক). বাড়ি থেকে কর্মস্থলের একমুখী দূরত্ব কত? (কিমি)",
                 value = draft.q25aDistanceKm,
                 keyboardType = KeyboardType.Number,
                 onValueChange = { onChange(draft.copy(q25aDistanceKm = it)) }
@@ -87,7 +88,7 @@ internal fun Step6Q23ToQ25(
             }
             Spacer(Modifier.height(8.dp))
             ManualCodeDropdown(
-                label = "২৫(খ) যাতায়াতের মাধ্যম",
+                label = "২৫(খ). কর্মস্থলে যাতায়াতের প্রধান মাধ্যম কী?",
                 selectedCode = draft.q25bTravelModeCode,
                 options = CodeDirectories.q25bTravelModes,
                 onSelected = { onChange(draft.copy(q25bTravelModeCode = it.code)) }
@@ -107,7 +108,7 @@ internal fun Step7Q26ToQ29(
     draft: HouseholdMemberEntity,
     onChange: (HouseholdMemberEntity) -> Unit
 ) {
-    SectionCard(title = "প্রশ্ন ২৬: জন্মস্থান") {
+    SectionCard(title = "প্রশ্ন ২৬: এই ব্যক্তির জন্মস্থান কোথায়?") {
         ManualCheckboxRow(
             label = "বর্তমান গ্রাম/শহরের বাইরে জন্মগ্রহণ করেছেন?",
             checked = draft.q26BornOutside,
@@ -167,7 +168,7 @@ internal fun Step7Q26ToQ29(
     }
 
     Spacer(Modifier.height(12.dp))
-    SectionCard(title = "প্রশ্ন ২৭–২৯: পূর্ববর্তী বাসস্থান ও স্থানান্তর") {
+    SectionCard(title = "প্রশ্ন ২৭–২৯: পূর্ববর্তী বাসস্থান ও স্থানান্তরের বিবরণ কী?") {
         ManualCheckboxRow(
             label = "অন্য স্থান থেকে এখানে এসে বসবাস করছেন?",
             checked = draft.q27CameFromOutside,
@@ -219,14 +220,14 @@ internal fun Step7Q26ToQ29(
             }
             Spacer(Modifier.height(6.dp))
             ManualCodeDropdown(
-                label = "প্রশ্ন ২৮: স্থানান্তরের কারণ (কোড ১–৮)",
+                label = "প্রশ্ন ২৮: এই স্থানে স্থানান্তরের প্রধান কারণ কী? (কোড ১–৮)",
                 selectedCode = draft.q28MigrationReasonCode,
                 options = CodeDirectories.q28MigrationReasons,
                 onSelected = { onChange(draft.copy(q28MigrationReasonCode = it.code)) }
             )
             Spacer(Modifier.height(6.dp))
             ManualOutlinedField(
-                label = "প্রশ্ন ২৯: বর্তমান স্থানে বসবাসের মেয়াদ (বছর, ০–৯৯)",
+                label = "প্রশ্ন ২৯: বর্তমান স্থানে কত বছর ধরে বসবাস করছেন? (০–৯৯)",
                 value = draft.q29DurationYears,
                 keyboardType = KeyboardType.Number,
                 maxLength = 2,
@@ -242,7 +243,7 @@ internal fun Step8Q30(
     headMember: HouseholdMemberEntity?,
     onChange: (HouseholdMemberEntity) -> Unit
 ) {
-    SectionCard(title = "প্রশ্ন ৩০: স্থায়ী বাসস্থানের ঠিকানা") {
+    SectionCard(title = "প্রশ্ন ৩০: এই ব্যক্তির স্থায়ী বাসস্থানের ঠিকানা কী?") {
         ManualCheckboxRow(
             label = "বর্তমান ঠিকানার মতোই",
             checked = draft.q30SameAsCurrent,
@@ -334,7 +335,12 @@ internal fun Step9Q31ToQ33(
         if (!everMarriedFemale) {
             WarningCalloutBox("প্রশ্ন ৩১–৩৩ কেবলমাত্র বিবাহিত / বিধবা / পৃথক / বিবাহবিচ্ছিন্ন মহিলাদের জন্য প্রযোজ্য।")
         } else {
-            Text("প্রশ্ন ৩১: বর্তমানে জীবিত সন্তানের সংখ্যা", style = MaterialTheme.typography.titleSmall)
+            Text("প্রশ্ন ৩১: বর্তমানে জীবিত থাকা সন্তানের মোট সংখ্যা কত?", style = MaterialTheme.typography.titleSmall)
+            Text(
+                "বর্তমানে এই পরিবারে থাকছে না এমন জীবিত কন্যা ও পুত্রকেও অন্তর্ভুক্ত করুন। দত্তক সন্তান বা স্বামীর পূর্ববর্তী বিবাহের সন্তান অন্তর্ভুক্ত হবে না (পৃ. ১৩৮)।",
+                style = MaterialTheme.typography.labelSmall,
+                color = TextSecondary
+            )
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ManualOutlinedField(
@@ -343,7 +349,7 @@ internal fun Step9Q31ToQ33(
                     keyboardType = KeyboardType.Number,
                     maxLength = 2,
                     modifier = Modifier.weight(1f),
-                    onValueChange = { onChange(draft.copy(q31SurvivingDaughters = it)) }
+                    onValueChange = { onChange(draft.copy(q31SurvivingDaughters = AuthCrypto.normalizeDigits(it).filter { c -> c.isDigit() })) }
                 )
                 ManualOutlinedField(
                     label = "পুত্র",
@@ -351,11 +357,16 @@ internal fun Step9Q31ToQ33(
                     keyboardType = KeyboardType.Number,
                     maxLength = 2,
                     modifier = Modifier.weight(1f),
-                    onValueChange = { onChange(draft.copy(q31SurvivingSons = it)) }
+                    onValueChange = { onChange(draft.copy(q31SurvivingSons = AuthCrypto.normalizeDigits(it).filter { c -> c.isDigit() })) }
                 )
             }
             Spacer(Modifier.height(12.dp))
-            Text("প্রশ্ন ৩২: জীবনে মোট জীবিত জন্মগ্রহণকারী সন্তানের সংখ্যা (অবশ্যই প্রশ্ন ৩১-এর সমান বা বেশি)", style = MaterialTheme.typography.titleSmall)
+            Text("প্রশ্ন ৩২: কতজন সন্তান জীবিত অবস্থায় জন্মগ্রহণ করেছে তার সংখ্যা কত? (প্রশ্ন ৩১-এর সমান বা বেশি)", style = MaterialTheme.typography.titleSmall)
+            Text(
+                "জীবিত ও পরে মারা যাওয়া সন্তানসহ মোট জীবিত জন্ম লিখুন। মৃত প্রসব (Stillbirth) অন্তর্ভুক্ত নয় (পৃ. ১৩৯)।",
+                style = MaterialTheme.typography.labelSmall,
+                color = TextSecondary
+            )
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ManualOutlinedField(
@@ -377,7 +388,7 @@ internal fun Step9Q31ToQ33(
             }
             if (currentlyMarriedFemale) {
                 Spacer(Modifier.height(12.dp))
-                Text("প্রশ্ন ৩৩: গত এক বছরে (১ মার্চ ২০২৬ – ২৮ ফেব্রুয়ারি ২০২৭) জীবিত জন্ম", style = MaterialTheme.typography.titleSmall)
+                Text("প্রশ্ন ৩৩: গত এক বছরে (১ মার্চ ২০২৬ – ২৮ ফেব্রুয়ারি ২০২৭) কোনো জীবিত সন্তান জন্মগ্রহণ করেছে কি?", style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ManualOutlinedField(
@@ -410,7 +421,7 @@ internal fun Step10Q34ToQ36(
     draft: HouseholdMemberEntity,
     onChange: (HouseholdMemberEntity) -> Unit
 ) {
-    SectionCard(title = "প্রশ্ন ৩৪: কোভিড-১৯ টিকাদান সংক্রান্ত তথ্য") {
+    SectionCard(title = "প্রশ্ন ৩৪: এই ব্যক্তি কি কোভিড-১৯ টিকা নিয়েছেন?") {
         ManualRadioRow("হ্যাঁ", draft.q34CovidVaccinated == "হ্যাঁ", {
             onChange(draft.copy(q34CovidVaccinated = "হ্যাঁ"))
         })
@@ -452,7 +463,7 @@ internal fun Step10Q34ToQ36(
     }
 
     Spacer(Modifier.height(12.dp))
-    SectionCard(title = "প্রশ্ন ৩৫: ব্যাঙ্ক অ্যাকাউন্টের সংখ্যা") {
+    SectionCard(title = "প্রশ্ন ৩৫: এই ব্যক্তির কতটি সক্রিয় ব্যাঙ্ক অ্যাকাউন্ট রয়েছে?") {
         ManualOutlinedField(
             label = "সক্রিয় ব্যাঙ্ক অ্যাকাউন্টের সংখ্যা (০ বা তার বেশি)",
             value = draft.q35BankAccounts,
@@ -463,7 +474,7 @@ internal fun Step10Q34ToQ36(
     }
 
     Spacer(Modifier.height(12.dp))
-    SectionCard(title = "প্রশ্ন ৩৬: মোবাইল নম্বর") {
+    SectionCard(title = "প্রশ্ন ৩৬: এই ব্যক্তির কি নিজস্ব মোবাইল নম্বর আছে?") {
         ManualRadioRow("হ্যাঁ (মোবাইল আছে)", draft.q36HasMobile == "হ্যাঁ", {
             onChange(draft.copy(q36HasMobile = "হ্যাঁ"))
         })
@@ -477,7 +488,7 @@ internal fun Step10Q34ToQ36(
                 value = draft.q36MobileNumber,
                 keyboardType = KeyboardType.Phone,
                 maxLength = 10,
-                onValueChange = { onChange(draft.copy(q36MobileNumber = it)) }
+                onValueChange = { onChange(draft.copy(q36MobileNumber = AuthCrypto.normalizeDigits(it).filter { c -> c.isDigit() })) }
             )
         }
     }
@@ -499,7 +510,7 @@ internal fun Step11Q37ToQ40(
         Spacer(Modifier.height(8.dp))
 
         ManualCheckboxRow(
-            label = "প্রশ্ন ৩৭: আধার নম্বর আছে (১২ সংখ্যা)",
+            label = "প্রশ্ন ৩৭: এই ব্যক্তির কি আধার নম্বর আছে? (১২ সংখ্যা)",
             checked = draft.q37HasAadhaar,
             onCheckedChange = { onChange(draft.copy(q37HasAadhaar = it, q37AadhaarNumber = if (!it) "" else draft.q37AadhaarNumber)) }
         )
@@ -515,7 +526,7 @@ internal fun Step11Q37ToQ40(
 
         Spacer(Modifier.height(8.dp))
         ManualCheckboxRow(
-            label = "প্রশ্ন ৩৮: ভোটার আইডি কার্ড (EPIC) আছে (বয়স ≥ ১৮)",
+            label = "প্রশ্ন ৩৮: এই ব্যক্তির কি ভোটার আইডি কার্ড (EPIC) আছে? (বয়স ≥ ১৮)",
             checked = draft.q38HasVoterId && voterEligible,
             enabled = voterEligible,
             onCheckedChange = { onChange(draft.copy(q38HasVoterId = it, q38VoterIdNumber = if (!it) "" else draft.q38VoterIdNumber)) }
@@ -533,7 +544,7 @@ internal fun Step11Q37ToQ40(
 
         Spacer(Modifier.height(8.dp))
         ManualCheckboxRow(
-            label = "প্রশ্ন ৩৯: পাসপোর্ট আছে (১টি অক্ষর + ৭টি সংখ্যা)",
+            label = "প্রশ্ন ৩৯: এই ব্যক্তির কি পাসপোর্ট আছে? (১টি অক্ষর + ৭টি সংখ্যা)",
             checked = draft.q39HasPassport,
             onCheckedChange = { onChange(draft.copy(q39HasPassport = it, q39PassportNumber = if (!it) "" else draft.q39PassportNumber)) }
         )
@@ -548,7 +559,7 @@ internal fun Step11Q37ToQ40(
 
         Spacer(Modifier.height(8.dp))
         ManualCheckboxRow(
-            label = "প্রশ্ন ৪০: ড্রাইভিং লাইসেন্স আছে (বয়স ≥ ১৬, শুধুমাত্র চেকবক্স)",
+            label = "প্রশ্ন ৪০: এই ব্যক্তির কি ড্রাইভিং লাইসেন্স আছে? (বয়স ≥ ১৬, শুধুমাত্র চেকবক্স)",
             checked = draft.q40HasDrivingLicense && dlEligible,
             enabled = dlEligible,
             onCheckedChange = { onChange(draft.copy(q40HasDrivingLicense = it)) }

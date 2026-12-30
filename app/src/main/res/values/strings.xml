@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">Census PE Training</string>
-    <string name="training_simulator_banner">স্বাধীন ট্রেনিং সিমুলেটর • সরকারি অ্যাপ নয়</string>
+    <string name="training_simulator_banner">প্রশিক্ষণ অ্যাপ • সরকারি নয়</string>
     <string name="header_title">জনসংখ্যা গণনা প্রশিক্ষণ - ২০২৭</string>
     <string name="header_subtitle">জনসংখ্যা গণনা (ট্রেনিং সিমুলেটর)</string>
     <string name="cd_training_badge">ট্রেনিং সিমুলেটর প্রতীক</string>

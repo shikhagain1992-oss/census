@@ -77,6 +77,7 @@ data class HouseholdEntity(
     val buildingNumber: String,
     val localAuthorityBuildingNo: String = "",
     val censusHouseNumber: String,
+    val lineNumber: String = "",
     val householdNumber: String,
     val isNewBuilding: Boolean = false,
     val isNewCensusHouse: Boolean = false,

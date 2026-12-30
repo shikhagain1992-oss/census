@@ -436,6 +436,7 @@ class AppViewModel @JvmOverloads constructor(
             buildingNumber = hh.buildingNumber,
             localAuthorityBuildingNo = hh.localAuthorityBuildingNo,
             censusHouseNumber = hh.censusHouseNumber,
+            lineNumber = hh.lineNumber,
             householdNumber = hh.householdNumber,
             isNewBuilding = hh.isNewBuilding,
             isNewCensusHouse = hh.isNewCensusHouse,
@@ -476,6 +477,7 @@ class AppViewModel @JvmOverloads constructor(
                 buildingNumber = draft.buildingNumber,
                 localAuthorityBuildingNo = draft.localAuthorityBuildingNo,
                 censusHouseNumber = draft.censusHouseNumber,
+                lineNumber = draft.lineNumber,
                 householdNumber = draft.householdNumber.ifBlank { "000" },
                 isNewBuilding = draft.isNewBuilding,
                 isNewCensusHouse = draft.isNewCensusHouse,
@@ -512,11 +514,13 @@ class AppViewModel @JvmOverloads constructor(
                 ownerUserId = acc.userId,
                 buildingNumber = draft.buildingNumber,
                 censusHouseNumber = draft.censusHouseNumber,
+                lineNumber = draft.lineNumber,
                 householdNumber = draft.householdNumber
             )).copy(
                 buildingNumber = draft.buildingNumber,
                 localAuthorityBuildingNo = draft.localAuthorityBuildingNo,
                 censusHouseNumber = draft.censusHouseNumber,
+                lineNumber = draft.lineNumber,
                 householdNumber = draft.householdNumber,
                 isNewBuilding = draft.isNewBuilding,
                 isNewCensusHouse = draft.isNewCensusHouse,
@@ -539,7 +543,15 @@ class AppViewModel @JvmOverloads constructor(
                     repository.upsertSelfEnumeration(seExisting.copy(verified = true))
                 }
             }
-            navigateTo(AppRoute.MemberList(entity.householdId))
+            val existingMembers = allUserMembers.value.filter {
+                it.householdId == entity.householdId && !it.isDeletedInRevisional
+            }
+            if (existingMembers.isEmpty()) {
+                // Exact PE Manual p.63 -> p.64 flow: new household starts at Q1-Q6 (Serial #1: Head)
+                navigateTo(AppRoute.MemberBasicQ1To6(entity.householdId, null, initialSerial = 1))
+            } else {
+                navigateTo(AppRoute.MemberList(entity.householdId))
+            }
         }
     }
 

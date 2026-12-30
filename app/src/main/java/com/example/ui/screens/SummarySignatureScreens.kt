@@ -54,6 +54,9 @@ fun MemberSummaryScreen(
     allMembers: List<HouseholdMemberEntity>,
     onBack: () -> Unit,
     onEditMember: () -> Unit,
+    onAddNextMember: () -> Unit,
+    onOpenMemberList: () -> Unit,
+    onOpenIncompleteMember: (String) -> Unit,
     onProceedToSignature: () -> Unit
 ) {
     BackHandler { onBack() }
@@ -159,32 +162,119 @@ fun MemberSummaryScreen(
             }
 
             Spacer(Modifier.height(14.dp))
-            val pendingCount = allMembers.count { !it.isComplete && !it.isDeletedInRevisional }
-            if (pendingCount > 0) {
-                WarningCalloutBox("এই পরিবারে এখনও $pendingCount জন সদস্যের তথ্য অসম্পূর্ণ রয়েছে।")
+            val activeMembers = remember(allMembers) { allMembers.filter { !it.isDeletedInRevisional } }
+            val expectedCount = household?.currentMemberCount ?: activeMembers.size
+            val remainingToAdd = (expectedCount - activeMembers.size).coerceAtLeast(0)
+            val incompleteMembers = remember(activeMembers) { activeMembers.filter { !it.isComplete } }
+            val nextIncomplete = incompleteMembers.firstOrNull()
+
+            if (remainingToAdd > 0) {
+                WarningCalloutBox(
+                    "এই পরিবারে মোট $expectedCount জন সদস্যের মধ্যে ${activeMembers.size} জন যোগ করা হয়েছে। আরও $remainingToAdd জন সদস্যের তথ্য নেওয়া বাকি আছে।"
+                )
                 Spacer(Modifier.height(10.dp))
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(
-                    onClick = onEditMember,
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .testTag("summary_edit_button")
-                ) {
-                    Text("এডিট করুন")
-                }
                 Button(
-                    onClick = onProceedToSignature,
-                    shape = RoundedCornerShape(8.dp),
+                    onClick = onAddNextMember,
+                    shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = CensusBluePrimary),
                     modifier = Modifier
-                        .weight(1.4f)
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("summary_add_next_member_button")
+                ) {
+                    Text("পরবর্তী সদস্য যোগ করুন (${activeMembers.size + 1}/$expectedCount)")
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = onOpenMemberList,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("summary_member_list_button")
+                    ) {
+                        Text("সদস্য তালিকা")
+                    }
+                    OutlinedButton(
+                        onClick = onEditMember,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("summary_edit_button")
+                    ) {
+                        Text("এডিট করুন")
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onProceedToSignature,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("summary_sign_button")
+                ) {
+                    Text("স্বাক্ষর করুন ও পরিবার সেভ করুন")
+                }
+            } else if (nextIncomplete != null) {
+                WarningCalloutBox(
+                    "এই পরিবারে এখনও ${incompleteMembers.size} জন সদস্যের তথ্য অসম্পূর্ণ রয়েছে।"
+                )
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = { onOpenIncompleteMember(nextIncomplete.memberId) },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = CensusBluePrimary),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("summary_next_incomplete_button")
+                ) {
+                    Text("পরবর্তী অসম্পূর্ণ সদস্য (${nextIncomplete.serialNumber}: ${nextIncomplete.q1Name})")
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = onOpenMemberList,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("summary_member_list_button")
+                    ) {
+                        Text("সদস্য তালিকা")
+                    }
+                    OutlinedButton(
+                        onClick = onEditMember,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("summary_edit_button")
+                    ) {
+                        Text("এডিট করুন")
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onProceedToSignature,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("summary_sign_button")
+                ) {
+                    Text("স্বাক্ষর করুন ও পরিবার সেভ করুন")
+                }
+            } else {
+                Button(
+                    onClick = onProceedToSignature,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = CensusBluePrimary),
+                    modifier = Modifier
+                        .fillMaxWidth()
                         .heightIn(min = 48.dp)
                         .testTag("summary_sign_button")
                 ) {
-                    Text("স্বাক্ষর করুন ও সেভ করুন")
+                    Text("স্বাক্ষর করুন ও পরিবার সেভ করুন")
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = onAddNextMember,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("summary_add_next_member_button")
+                    ) {
+                        Text("আরও সদস্য যোগ")
+                    }
+                    OutlinedButton(
+                        onClick = onEditMember,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("summary_edit_button")
+                    ) {
+                        Text("এডিট করুন")
+                    }
                 }
             }
             Spacer(Modifier.height(12.dp))

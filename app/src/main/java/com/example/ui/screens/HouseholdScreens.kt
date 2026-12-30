@@ -98,8 +98,12 @@ fun CensusHouseEntryScreen(
     var searchHead by remember { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var hamletMode by remember { mutableStateOf("নতুন") }
+    var showHloSetup by remember { mutableStateOf(false) }
 
     val existingBuildings = remember(existingHouseholds) { existingHouseholds.map { it.buildingNumber }.distinct().sorted() }
+    val existingLineNumbers = remember(existingHouseholds) {
+        existingHouseholds.map { it.lineNumber }.filter { it.isNotBlank() }.distinct().sorted()
+    }
     val existingHamlets = remember(existingHouseholds) { existingHouseholds.map { it.hamletLocality }.filter { it.isNotBlank() }.distinct() }
     val isNonResidentialState = draft.presentUse in listOf("অ-বাসগৃহ", "খালি", "তালাবদ্ধ", "ধ্বংসপ্রাপ্ত")
 
@@ -122,6 +126,7 @@ fun CensusHouseEntryScreen(
                 Text("গণনা ব্লক (EB) নম্বর : ${eb?.ebNumber ?: "—"}", style = MaterialTheme.typography.titleSmall)
                 OutlinedButton(
                     onClick = { onDraftChange { HouseholdDraft() }; searchHead = ""; errorMsg = null },
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) { Text("রিসেট করুন") }
             }
@@ -134,6 +139,7 @@ fun CensusHouseEntryScreen(
                         onValueChange = { searchHead = it },
                         placeholder = { Text("পরিবারের প্রধানের নাম খুঁজুন") },
                         singleLine = true,
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.weight(1f)
                     )
                     IconButton(onClick = {
@@ -146,6 +152,7 @@ fun CensusHouseEntryScreen(
                                     existingHouseholdId = found.householdId,
                                     buildingNumber = found.buildingNumber,
                                     censusHouseNumber = found.censusHouseNumber,
+                                    lineNumber = found.lineNumber,
                                     householdNumber = found.householdNumber,
                                     hloActualUse = found.hloActualUse,
                                     hloMemberCount = found.hloMemberCount,
@@ -181,6 +188,7 @@ fun CensusHouseEntryScreen(
                                 .toString().padStart(3, '0')
                             onDraftChange { it.copy(buildingNumber = next, isNewBuilding = true) }
                         },
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.heightIn(min = 52.dp)
                     ) { Text("নতুন বাড়ি") }
                 }
@@ -203,6 +211,7 @@ fun CensusHouseEntryScreen(
                                 onDraftChange { it.copy(censusHouseNumber = nextNew, isNewCensusHouse = true) }
                             }
                         },
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.heightIn(min = 52.dp)
                     ) { Text("নতুন গৃহ") }
                 }
@@ -212,13 +221,56 @@ fun CensusHouseEntryScreen(
                 )
                 Spacer(Modifier.height(10.dp))
 
-                // Household / Line Number
+                // Separate Field 1: Line Number (লাইন নম্বর নির্বাচন করুন)
+                Text(
+                    text = "লাইন নম্বর নির্বাচন করুন",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = CensusBluePrimary
+                )
+                Spacer(Modifier.height(4.dp))
+                if (existingLineNumbers.isNotEmpty()) {
+                    ManualDropdown(
+                        label = "পূর্ববর্তী লাইন নম্বর থেকে বেছে নিন (ঐচ্ছিক)",
+                        selectedLabel = draft.lineNumber.ifBlank { "নির্বাচন করুন" },
+                        options = existingLineNumbers,
+                        onSelected = { _, selectedLine ->
+                            onDraftChange { it.copy(lineNumber = selectedLine) }
+                            val match = existingHouseholds.firstOrNull { it.lineNumber == selectedLine }
+                            if (match != null) {
+                                onDraftChange {
+                                    it.copy(
+                                        lineNumber = selectedLine,
+                                        buildingNumber = it.buildingNumber.ifBlank { match.buildingNumber },
+                                        censusHouseNumber = it.censusHouseNumber.ifBlank { match.censusHouseNumber },
+                                        householdNumber = it.householdNumber.ifBlank { match.householdNumber },
+                                        hloActualUse = it.hloActualUse.ifBlank { match.hloActualUse },
+                                        hloMemberCount = if (it.hloMemberCount == 0) match.hloMemberCount else it.hloMemberCount,
+                                        hloHeadName = it.hloHeadName.ifBlank { match.hloHeadName }
+                                    )
+                                }
+                            }
+                            errorMsg = null
+                        }
+                    )
+                    Spacer(Modifier.height(6.dp))
+                }
+                ManualOutlinedField(
+                    label = "লাইন নম্বর (ম্যানুয়াল উদাহরণ: 40)",
+                    value = draft.lineNumber,
+                    onValueChange = { v -> onDraftChange { it.copy(lineNumber = v) }; errorMsg = null },
+                    placeholder = "যেমন: 40",
+                    keyboardType = KeyboardType.Number,
+                    testTag = "line_number_input"
+                )
+                Spacer(Modifier.height(12.dp))
+
+                // Separate Field 2: Household Number as per HLO (গৃহ তালিকা প্রস্তুতকরণ এবং গণনা অনুযায়ী পরিবার নম্বর)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
                     ManualOutlinedField(
-                        label = "লাইন / পরিবার নম্বর",
+                        label = "গৃহ তালিকা প্রস্তুতকরণ ও গণনা অনুযায়ী পরিবার নম্বর",
                         value = draft.householdNumber,
-                        onValueChange = { v -> onDraftChange { it.copy(householdNumber = v) } },
-                        placeholder = "যেমন: 001",
+                        onValueChange = { v -> onDraftChange { it.copy(householdNumber = v) }; errorMsg = null },
+                        placeholder = "যেমন: 12 বা 001",
                         modifier = Modifier.weight(1f),
                         testTag = "household_no_input"
                     )
@@ -232,12 +284,68 @@ fun CensusHouseEntryScreen(
                                 )
                             }
                         },
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.heightIn(min = 52.dp)
                     ) { Text("নতুন পরিবার") }
                 }
+                Spacer(Modifier.height(6.dp))
+                WarningCalloutBox(
+                    "ট্রেনিং নোট: ম্যানুয়ালের ছবিতে লাইন নম্বর '40' ও পরিবার নম্বর '12' কেবল পূর্ববর্তী HLO তালিকার উদাহরণ। এখানে আগে থেকে কোনো সংখ্যা ফিক্সড নেই—আপনি দুটো আলাদাভাবে লিখতে বা আগের রেকর্ড থেকে বেছে নিতে পারবেন।"
+                )
+                Spacer(Modifier.height(8.dp))
+
+                OutlinedButton(
+                    onClick = { showHloSetup = !showHloSetup },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("toggle_hlo_setup_button")
+                ) {
+                    Text(
+                        if (showHloSetup) "গৃহ তালিকা (AHL/HLO) তথ্য লুকান"
+                        else "গৃহ তালিকা (AHL/HLO) পূর্ববর্তী তথ্য সেটআপ করুন (ঐচ্ছিক)"
+                    )
+                }
+
+                if (showHloSetup) {
+                    Spacer(Modifier.height(8.dp))
+                    Surface(
+                        color = CensusBlueLight.copy(alpha = 0.4f),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                "পূর্ববর্তী গৃহ তালিকা (HLO/AHL) অনুশীলনের তথ্য",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = CensusBluePrimary
+                            )
+                            ManualOutlinedField(
+                                label = "HLO অনুযায়ী পরিবারের প্রধানের নাম",
+                                value = draft.hloHeadName,
+                                onValueChange = { v -> onDraftChange { it.copy(hloHeadName = v) } },
+                                placeholder = "যেমন: অনুশীলন প্রধানের নাম"
+                            )
+                            ManualDropdown(
+                                label = "HLO অনুযায়ী প্রকৃত ব্যবহার",
+                                selectedLabel = draft.hloActualUse.ifBlank { "নির্বাচন করুন" },
+                                options = CodeDirectories.presentHouseUses,
+                                onSelected = { _, v -> onDraftChange { it.copy(hloActualUse = v) } }
+                            )
+                            ManualOutlinedField(
+                                label = "HLO অনুযায়ী সদস্য সংখ্যা",
+                                value = if (draft.hloMemberCount == 0) "" else draft.hloMemberCount.toString(),
+                                onValueChange = { raw ->
+                                    val n = AuthCrypto.normalizeDigits(raw).filter { it.isDigit() }.toIntOrNull() ?: 0
+                                    onDraftChange { it.copy(hloMemberCount = n) }
+                                },
+                                placeholder = "যেমন: 4",
+                                keyboardType = KeyboardType.Number
+                            )
+                        }
+                    }
+                }
                 Spacer(Modifier.height(10.dp))
 
-                if (draft.hloHeadName.isNotBlank() || draft.hloActualUse.isNotBlank()) {
+                if (!showHloSetup && (draft.hloHeadName.isNotBlank() || draft.hloActualUse.isNotBlank())) {
                     Surface(color = CensusBlueLight.copy(alpha = 0.5f), shape = RoundedCornerShape(6.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(10.dp)) {
                             Text("গৃহ তালিকা (AHL) অনুযায়ী:", style = MaterialTheme.typography.labelLarge, color = CensusBluePrimary)
@@ -466,11 +574,25 @@ fun MemberListScreen(
             }
             Spacer(Modifier.height(10.dp))
             if (household != null) {
+                val linePart = if (household.lineNumber.isNotBlank()) "লাইন: ${household.lineNumber} | " else ""
                 Text(
-                    "বাড়ি: ${household.buildingNumber} | সেন্সাস গৃহ: ${household.censusHouseNumber} | পরিবার: ${household.householdNumber}",
+                    "${linePart}বাড়ি: ${household.buildingNumber} | সেন্সাস গৃহ: ${household.censusHouseNumber} | পরিবার: ${household.householdNumber}",
                     style = MaterialTheme.typography.labelLarge,
                     color = TextSecondary
                 )
+                Spacer(Modifier.height(4.dp))
+                val expected = household.currentMemberCount
+                if (expected > 0) {
+                    Text(
+                        "সদস্য যোগ হয়েছে: ${activeMembers.size} / $expected জন",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (activeMembers.size >= expected) SuccessGreen else CensusBluePrimary
+                    )
+                    if (activeMembers.size < expected) {
+                        Spacer(Modifier.height(6.dp))
+                        WarningCalloutBox("আরও ${expected - activeMembers.size} জন সদস্য যোগ করতে উপরের '+ নতুন সদস্য যোগ করুন' বাটনে ট্যাপ করুন।")
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
             }
             if (members.isEmpty()) {
@@ -538,31 +660,61 @@ fun MemberListScreen(
     }
 }
 
-/** Q1-Q6 General Information Screen matched closely to Manual p.64 screenshot. */
+/** Q1-Q6 General Information Screen matched closely to Manual p.64 screenshot & workflow. */
 @Composable
 fun MemberBasicQ1To6Screen(
+    household: HouseholdEntity?,
     householdId: String,
     ownerUserId: String,
     existingMember: HouseholdMemberEntity?,
-    nextSerialNo: Int,
+    allMembers: List<HouseholdMemberEntity>,
+    initialSerial: Int? = null,
     onBack: () -> Unit,
     onHome: () -> Unit,
-    onSave: (HouseholdMemberEntity) -> Unit
+    onSave: (HouseholdMemberEntity) -> Unit,
+    onSaveAndReturnToList: (HouseholdMemberEntity) -> Unit = onSave,
+    onProceedToList: () -> Unit = onBack,
+    onNotify: (String) -> Unit = {}
 ) {
     BackHandler { onBack() }
-    var name by remember(existingMember) { mutableStateOf(existingMember?.q1Name.orEmpty()) }
-    var relCode by remember(existingMember) { mutableStateOf(existingMember?.q2RelationshipCode ?: if (nextSerialNo == 1) "01" else "") }
-    var genderCode by remember(existingMember) { mutableStateOf(existingMember?.q3GenderCode.orEmpty()) }
-    var dobDay by remember(existingMember) { mutableStateOf(existingMember?.q4aDobDay.orEmpty()) }
-    var dobMonth by remember(existingMember) { mutableStateOf(existingMember?.q4aDobMonth.orEmpty()) }
-    var dobYear by remember(existingMember) { mutableStateOf(existingMember?.q4aDobYear.orEmpty()) }
-    var age by remember(existingMember) { mutableStateOf(existingMember?.q4bAge.orEmpty()) }
-    var maritalCode by remember(existingMember) { mutableStateOf(existingMember?.q5MaritalStatusCode.orEmpty()) }
-    var marriageAge by remember(existingMember) { mutableStateOf(existingMember?.q6AgeAtMarriage.orEmpty()) }
+    val activeMembers = remember(allMembers) {
+        allMembers.filter { !it.isDeletedInRevisional }.sortedBy { it.serialNumber }
+    }
+    val expectedCount = (household?.currentMemberCount ?: 1).coerceAtLeast(1)
+    val maxSerial = maxOf(
+        expectedCount,
+        (activeMembers.maxOfOrNull { it.serialNumber } ?: 0) + 1
+    ).coerceAtLeast(1)
+    val serialSlots = remember(maxSerial) { (1..maxSerial).toList() }
+
+    val startSerial = remember(existingMember?.memberId, initialSerial) {
+        existingMember?.serialNumber
+            ?: initialSerial?.coerceIn(1, maxSerial)
+            ?: (1..expectedCount).firstOrNull { slot -> activeMembers.none { it.serialNumber == slot } }
+            ?: ((activeMembers.maxOfOrNull { it.serialNumber } ?: 0) + 1)
+    }
+
+    var selectedSerial by remember(existingMember?.memberId, initialSerial) { mutableStateOf(startSerial) }
+    val currentMember = remember(activeMembers, selectedSerial) {
+        activeMembers.firstOrNull { it.serialNumber == selectedSerial }
+    }
+
+    var name by remember(selectedSerial, currentMember?.memberId) { mutableStateOf(currentMember?.q1Name.orEmpty()) }
+    var relCode by remember(selectedSerial, currentMember?.memberId) {
+        mutableStateOf(currentMember?.q2RelationshipCode ?: if (selectedSerial == 1) "01" else "")
+    }
+    var genderCode by remember(selectedSerial, currentMember?.memberId) { mutableStateOf(currentMember?.q3GenderCode.orEmpty()) }
+    var dobDay by remember(selectedSerial, currentMember?.memberId) { mutableStateOf(currentMember?.q4aDobDay.orEmpty()) }
+    var dobMonth by remember(selectedSerial, currentMember?.memberId) { mutableStateOf(currentMember?.q4aDobMonth.orEmpty()) }
+    var dobYear by remember(selectedSerial, currentMember?.memberId) { mutableStateOf(currentMember?.q4aDobYear.orEmpty()) }
+    var age by remember(selectedSerial, currentMember?.memberId) { mutableStateOf(currentMember?.q4bAge.orEmpty()) }
+    var maritalCode by remember(selectedSerial, currentMember?.memberId) { mutableStateOf(currentMember?.q5MaritalStatusCode.orEmpty()) }
+    var marriageAge by remember(selectedSerial, currentMember?.memberId) { mutableStateOf(currentMember?.q6AgeAtMarriage.orEmpty()) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    val serialNo = existingMember?.serialNumber ?: nextSerialNo
     val isUnmarried = maritalCode == "1"
+    val savedExpectedCount = (1..expectedCount).count { slot -> activeMembers.any { it.serialNumber == slot } }
+    val allExpectedBasicSaved = savedExpectedCount >= expectedCount
 
     // Auto-calculate age as of 01 March 2027 whenever DOB changes
     LaunchedEffect(dobDay, dobMonth, dobYear) {
@@ -586,11 +738,43 @@ fun MemberBasicQ1To6Screen(
         ) {
             ConfidentialBadge()
             SectionCard {
-                Text("সদস্যের ক্রমিক সংখ্যা : $serialNo", style = MaterialTheme.typography.titleSmall, color = CensusBluePrimary)
+                // Exact PE Manual p.64 Serial Number Dropdown
+                val serialOptions = serialSlots.map { slot ->
+                    val existing = activeMembers.firstOrNull { it.serialNumber == slot }
+                    when {
+                        existing != null -> "$slot — ${existing.q1Name} (সংরক্ষিত ✓)"
+                        slot == 1 -> "$slot — পরিবারের প্রধান (নতুন)"
+                        else -> "$slot — নতুন সদস্য"
+                    }
+                }
+                val selectedIdx = (selectedSerial - 1).coerceIn(0, (serialOptions.size - 1).coerceAtLeast(0))
+                ManualDropdown(
+                    label = "সদস্যের ক্রমিক সংখ্যা",
+                    selectedLabel = serialOptions.getOrElse(selectedIdx) { selectedSerial.toString() },
+                    options = serialOptions,
+                    onSelected = { idx, _ ->
+                        selectedSerial = serialSlots[idx]
+                        errorMsg = null
+                    }
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "পরিবারের মোট সদস্য: $expectedCount জন • সাধারণ তথ্য (১–৬) সংরক্ষিত: $savedExpectedCount / $expectedCount জন",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (allExpectedBasicSaved) SuccessGreen else CensusBluePrimary
+                )
+                if (selectedSerial == 1 && currentMember == null) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "ম্যানুয়াল নিয়ম (পৃ. ৬৫): সবার প্রথমে পরিবারের প্রধানের (ক্রমিক ১) তথ্য নথিভুক্ত করুন।",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextSecondary
+                    )
+                }
                 Spacer(Modifier.height(10.dp))
 
                 ManualOutlinedField(
-                    label = "১. ব্যক্তির নাম (Mr./Mrs./শ্রী/শ্রীমতী লিখবেন না)",
+                    label = "১. ব্যক্তির পূর্ণ নাম কী? (Mr./Mrs./শ্রী/শ্রীমতী লিখবেন না)",
                     value = name,
                     onValueChange = { name = it; errorMsg = null },
                     placeholder = "পূর্ণ নাম লিখুন",
@@ -599,7 +783,7 @@ fun MemberBasicQ1To6Screen(
                 Spacer(Modifier.height(10.dp))
 
                 ManualCodeDropdown(
-                    label = "২. পরিবারের প্রধানের সাথে ব্যক্তির সম্পর্ক",
+                    label = "২. পরিবারের প্রধানের সাথে এই ব্যক্তির সম্পর্ক কী?",
                     selectedCode = relCode,
                     options = CodeDirectories.relationships,
                     searchable = true,
@@ -607,13 +791,13 @@ fun MemberBasicQ1To6Screen(
                 )
                 Spacer(Modifier.height(10.dp))
 
-                Text("৩. লিঙ্গ", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold))
+                Text("৩. এই ব্যক্তির লিঙ্গ কী?", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold))
                 CodeDirectories.genders.forEach { g ->
                     ManualRadioRow(g.label, genderCode == g.code, { genderCode = g.code; errorMsg = null })
                 }
                 Spacer(Modifier.height(8.dp))
 
-                Text("৪(a). জন্ম তারিখ (DD / MM / YYYY — দিন অজানা হলে 00)", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold))
+                Text("৪(ক). এই ব্যক্তির জন্ম তারিখ কত? (DD / MM / YYYY — দিন অজানা হলে 00)", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold))
                 Spacer(Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ManualOutlinedField("", dobDay, { dobDay = AuthCrypto.normalizeDigits(it).filter { c -> c.isDigit() }.take(2) }, placeholder = "DD", keyboardType = KeyboardType.Number, modifier = Modifier.weight(1f))
@@ -623,7 +807,7 @@ fun MemberBasicQ1To6Screen(
                 Spacer(Modifier.height(10.dp))
 
                 ManualOutlinedField(
-                    label = "৪(b). বয়স (পূর্ণ হওয়া বছরে; <১ বছর হলে 0)",
+                    label = "৪(খ). ০১ মার্চ ২০২৭ তারিখে এই ব্যক্তির বয়স কত? (পূর্ণ হওয়া বছরে; <১ বছর হলে 0)",
                     value = age,
                     onValueChange = { raw ->
                         age = AuthCrypto.normalizeDigits(raw).filter { it.isDigit() }.take(3)
@@ -640,7 +824,7 @@ fun MemberBasicQ1To6Screen(
                 Spacer(Modifier.height(10.dp))
 
                 ManualCodeDropdown(
-                    label = "৫. বর্তমান বৈবাহিক অবস্থা",
+                    label = "৫. এই ব্যক্তির বর্তমান বৈবাহিক অবস্থা কী?",
                     selectedCode = maritalCode,
                     options = CodeDirectories.maritalStatuses,
                     onSelected = {
@@ -652,9 +836,12 @@ fun MemberBasicQ1To6Screen(
                 Spacer(Modifier.height(10.dp))
 
                 ManualOutlinedField(
-                    label = "৬. বিবাহের সময় বয়স (যাদের কখনো বিয়ে হয়নি তাদের জন্য প্রযোজ্য নয়)",
+                    label = "৬. বিবাহের সময় এই ব্যক্তির বয়স কত ছিল? (যাদের কখনো বিয়ে হয়নি তাদের জন্য প্রযোজ্য নয়)",
                     value = marriageAge,
-                    onValueChange = { marriageAge = AuthCrypto.normalizeDigits(it).filter { c -> c.isDigit() }.take(2) },
+                    onValueChange = {
+                        marriageAge = AuthCrypto.normalizeDigits(it).filter { c -> c.isDigit() }.take(2)
+                        errorMsg = null
+                    },
                     enabled = maritalCode.isNotBlank() && !isUnmarried,
                     keyboardType = KeyboardType.Number,
                     placeholder = if (isUnmarried) "প্রযোজ্য নয়" else "বয়স লিখুন"
@@ -665,43 +852,112 @@ fun MemberBasicQ1To6Screen(
                     Text(errorMsg!!, color = AlertRed, style = MaterialTheme.typography.bodySmall)
                 }
                 Spacer(Modifier.height(16.dp))
+
+                fun buildSavedMemberIfValid(): HouseholdMemberEntity? {
+                    val lower = name.trim().lowercase()
+                    val ageInt = age.toIntOrNull()
+                    val marAgeInt = marriageAge.toIntOrNull()
+                    return when {
+                        name.trim().isBlank() -> { errorMsg = "১. ব্যক্তির নাম লিখুন।"; null }
+                        lower.startsWith("mr.") || lower.startsWith("mrs.") || lower.startsWith("ms.") ||
+                            lower.startsWith("shri ") || name.trim().startsWith("শ্রী ") ||
+                            name.trim().startsWith("শ্রীমতী ") || name.trim().startsWith("ডাঃ") -> {
+                            errorMsg = "নামের আগে Mr./Mrs./শ্রী/শ্রীমতী/ডাঃ উপাধি ব্যবহার করবেন না (পৃ. ৬৫)।"
+                            null
+                        }
+                        relCode.isBlank() -> { errorMsg = "২. পরিবারের প্রধানের সাথে সম্পর্ক নির্বাচন করুন।"; null }
+                        genderCode.isBlank() -> { errorMsg = "৩. লিঙ্গ নির্বাচন করুন।"; null }
+                        age.isBlank() || ageInt == null -> { errorMsg = "৪(খ). বয়স লিখুন অথবা জন্মসাল দিন।"; null }
+                        maritalCode.isBlank() -> { errorMsg = "৫. বর্তমান বৈবাহিক অবস্থা নির্বাচন করুন।"; null }
+                        !isUnmarried && marAgeInt != null && marAgeInt > ageInt -> {
+                            errorMsg = "৬. বিবাহের সময় বয়স ($marAgeInt) বর্তমান বয়সের ($ageInt) চেয়ে বেশি হতে পারে না।"
+                            null
+                        }
+                        else -> {
+                            (currentMember ?: HouseholdMemberEntity(
+                                memberId = UUID.randomUUID().toString(),
+                                householdId = householdId,
+                                ownerUserId = ownerUserId,
+                                serialNumber = selectedSerial
+                            )).copy(
+                                serialNumber = selectedSerial,
+                                q1Name = name.trim(),
+                                q2RelationshipCode = relCode,
+                                q3GenderCode = genderCode,
+                                q4aDobDay = dobDay,
+                                q4aDobMonth = dobMonth,
+                                q4aDobYear = dobYear,
+                                q4bAge = age,
+                                q5MaritalStatusCode = maritalCode,
+                                q6AgeAtMarriage = if (isUnmarried) "" else marriageAge,
+                                q15aLiteracyCode = if (ageInt <= 6) "2" else (currentMember?.q15aLiteracyCode.orEmpty())
+                            )
+                        }
+                    }
+                }
+
+                // Exact Manual p.64 button: Save current member (auto-advances to next unsaved serial)
                 Button(
                     onClick = {
-                        val lower = name.trim().lowercase()
-                        when {
-                            name.trim().isBlank() -> errorMsg = "১. ব্যক্তির নাম লিখুন।"
-                            lower.startsWith("mr.") || lower.startsWith("mrs.") || lower.startsWith("shri ") || name.trim().startsWith("শ্রী ") || name.trim().startsWith("শ্রীমতী ") ->
-                                errorMsg = "নামের আগে Mr./Mrs./শ্রী/শ্রীমতী উপাধি ব্যবহার করবেন না (পৃ. ৬৫)।"
-                            relCode.isBlank() -> errorMsg = "২. পরিবারের প্রধানের সাথে সম্পর্ক নির্বাচন করুন।"
-                            genderCode.isBlank() -> errorMsg = "৩. লিঙ্গ নির্বাচন করুন।"
-                            age.isBlank() -> errorMsg = "৪(b). বয়স লিখুন অথবা জন্মসাল দিন।"
-                            maritalCode.isBlank() -> errorMsg = "৫. বর্তমান বৈবাহিক অবস্থা নির্বাচন করুন।"
-                            else -> {
-                                val ageInt = age.toIntOrNull() ?: 0
-                                val saved = (existingMember ?: HouseholdMemberEntity(
-                                    memberId = UUID.randomUUID().toString(),
-                                    householdId = householdId,
-                                    ownerUserId = ownerUserId,
-                                    serialNumber = serialNo
-                                )).copy(
-                                    q1Name = name.trim(),
-                                    q2RelationshipCode = relCode,
-                                    q3GenderCode = genderCode,
-                                    q4aDobDay = dobDay,
-                                    q4aDobMonth = dobMonth,
-                                    q4aDobYear = dobYear,
-                                    q4bAge = age,
-                                    q5MaritalStatusCode = maritalCode,
-                                    q6AgeAtMarriage = if (isUnmarried) "" else marriageAge,
-                                    q15aLiteracyCode = if (ageInt <= 6) "2" else (existingMember?.q15aLiteracyCode.orEmpty())
-                                )
-                                onSave(saved)
+                        buildSavedMemberIfValid()?.let { saved ->
+                            val nextUnsaved = (1..expectedCount).firstOrNull { slot ->
+                                slot != saved.serialNumber && activeMembers.none { it.serialNumber == slot }
+                            }
+                            if (nextUnsaved != null) {
+                                onSaveAndReturnToList(saved)
+                                selectedSerial = nextUnsaved
+                                onNotify("সদস্য ${saved.serialNumber} (${saved.q1Name}) সংরক্ষিত হয়েছে। এখন সদস্য $nextUnsaved-এর তথ্য লিখুন।")
+                            } else {
+                                onSaveAndReturnToList(saved)
+                                onNotify("সদস্য ${saved.serialNumber} (${saved.q1Name}) সংরক্ষিত হয়েছে। এবার ৭ নম্বর প্রশ্ন থেকে পূরণ করুন।")
                             }
                         }
                     },
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("q1_6_save_button")
-                ) { Text("সেভ করুন") }
+                ) {
+                    val hasMoreToFill = (1..expectedCount).any { slot ->
+                        slot != selectedSerial && activeMembers.none { it.serialNumber == slot }
+                    }
+                    Text(
+                        if (hasMoreToFill) "সেভ করুন (পরবর্তী সদস্য পূরণ করুন)"
+                        else "সেভ করুন"
+                    )
+                }
+
+                Spacer(Modifier.height(8.dp))
+                // Exact Manual p.64 second action: "7 নম্বর প্রশ্ন থেকে সদস্যের বিবরণ লিখুন"
+                if (activeMembers.isNotEmpty() || currentMember != null) {
+                    Button(
+                        onClick = {
+                            if (allExpectedBasicSaved && name.isNotBlank() && currentMember != null) {
+                                val built = buildSavedMemberIfValid()
+                                if (built != null) {
+                                    onSaveAndReturnToList(built)
+                                    onProceedToList()
+                                }
+                            } else {
+                                onProceedToList()
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (allExpectedBasicSaved) SuccessGreen else CensusBluePrimary.copy(alpha = 0.88f)
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("q1_6_go_q7_list_button")
+                    ) {
+                        Text("৭ নম্বর প্রশ্ন থেকে সদস্যের বিবরণ লিখুন")
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { buildSavedMemberIfValid()?.let { onSave(it) } },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("q1_6_direct_q7_button")
+                ) {
+                    Text("এই সদস্যের প্রশ্ন ৭–৪০ এখনই শুরু করুন")
+                }
             }
         }
     }

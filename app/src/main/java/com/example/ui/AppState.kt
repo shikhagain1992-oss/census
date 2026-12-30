@@ -23,7 +23,11 @@ sealed class AppRoute {
     data object CensusHouseEntry : AppRoute()
     data object SelfEnumeration : AppRoute()
     data class MemberList(val householdId: String) : AppRoute()
-    data class MemberBasicQ1To6(val householdId: String, val memberId: String?) : AppRoute()
+    data class MemberBasicQ1To6(
+        val householdId: String,
+        val memberId: String?,
+        val initialSerial: Int? = null
+    ) : AppRoute()
     data class MemberQuestionsQ7To40(
         val householdId: String,
         val memberId: String,
@@ -64,6 +68,7 @@ data class HouseholdDraft(
     val buildingNumber: String = "",
     val localAuthorityBuildingNo: String = "",
     val censusHouseNumber: String = "",
+    val lineNumber: String = "",
     val householdNumber: String = "",
     val isNewBuilding: Boolean = false,
     val isNewCensusHouse: Boolean = false,

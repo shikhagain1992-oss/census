@@ -256,20 +256,30 @@ fun CensusPeTrainingApp(viewModel: AppViewModel) {
                             )
                         }
                         is AppRoute.MemberBasicQ1To6 -> {
+                            val hh = households.firstOrNull { it.householdId == r.householdId }
                             val hhMembers = allUserMembers.filter { it.householdId == r.householdId }
                             val existing = r.memberId?.let { id -> hhMembers.firstOrNull { it.memberId == id } }
                             MemberBasicQ1To6Screen(
+                                household = hh,
                                 householdId = r.householdId,
                                 ownerUserId = account?.userId.orEmpty(),
                                 existingMember = existing,
-                                nextSerialNo = (hhMembers.maxOfOrNull { it.serialNumber } ?: 0) + 1,
+                                allMembers = hhMembers,
+                                initialSerial = r.initialSerial,
                                 onBack = { viewModel.navigateBack() },
                                 onHome = { viewModel.goHome() },
                                 onSave = { member ->
                                     viewModel.saveMember(member) {
                                         viewModel.navigateTo(AppRoute.MemberQuestionsQ7To40(r.householdId, member.memberId, 0))
                                     }
-                                }
+                                },
+                                onSaveAndReturnToList = { member ->
+                                    viewModel.saveMember(member) {}
+                                },
+                                onProceedToList = {
+                                    viewModel.navigateTo(AppRoute.MemberList(r.householdId))
+                                },
+                                onNotify = { msg -> viewModel.showMessage(msg) }
                             )
                         }
                         is AppRoute.MemberQuestionsQ7To40 -> {
@@ -297,6 +307,9 @@ fun CensusPeTrainingApp(viewModel: AppViewModel) {
                                 allMembers = hhMembers,
                                 onBack = { viewModel.navigateBack() },
                                 onEditMember = { viewModel.navigateTo(AppRoute.MemberQuestionsQ7To40(r.householdId, r.memberId, 0)) },
+                                onAddNextMember = { viewModel.navigateTo(AppRoute.MemberBasicQ1To6(r.householdId, null)) },
+                                onOpenMemberList = { viewModel.navigateTo(AppRoute.MemberList(r.householdId)) },
+                                onOpenIncompleteMember = { nextId -> viewModel.navigateTo(AppRoute.MemberQuestionsQ7To40(r.householdId, nextId, 0)) },
                                 onProceedToSignature = { viewModel.navigateTo(AppRoute.RespondentSignature(r.householdId)) }
                             )
                         }

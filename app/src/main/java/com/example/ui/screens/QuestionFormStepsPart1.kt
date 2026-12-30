@@ -59,10 +59,14 @@ internal fun Step0Q7ToQ9(
         draft.q7SpouseNames.split(",").map { it.trim() }.filter { it.isNotBlank() }.toSet()
     }
     val candidateSpouses = remember(allMembers, draft.memberId) {
-        allMembers.filter { it.memberId != draft.memberId && !it.isDeletedInRevisional }
+        allMembers.filter {
+            it.memberId != draft.memberId &&
+                !it.isDeletedInRevisional &&
+                it.q5MaritalStatusCode !in listOf("1", "5")
+        }
     }
 
-    SectionCard(title = "প্রশ্ন ৭: স্বামী / স্ত্রীর নাম (প্রযোজ্য হলে)") {
+    SectionCard(title = "প্রশ্ন ৭: স্বামী বা স্ত্রীর নাম কী? (প্রযোজ্য হলে)") {
         if (!canHaveSpouse) {
             WarningCalloutBox("অবিবাহিত (১) বা বিবাহবিচ্ছিন্ন (৫) ব্যক্তির ক্ষেত্রে প্রশ্ন ৭ প্রযোজ্য নয়।")
         } else {
@@ -116,7 +120,7 @@ internal fun Step0Q7ToQ9(
     }
 
     Spacer(Modifier.height(12.dp))
-    SectionCard(title = "প্রশ্ন ৮: জাতীয়তা") {
+    SectionCard(title = "প্রশ্ন ৮: এই ব্যক্তির জাতীয়তা কী?") {
         Text(
             "দ্রষ্টব্য: ম্যানুয়ালের পৃষ্ঠা ৭৩–৭৪-এ মুদ্রণজনিত ত্রুটিতে 'প্রশ্ন ৪' ছাপা আছে; এটি আসলে প্রশ্ন ৮ (জাতীয়তা)।",
             style = MaterialTheme.typography.labelSmall,
@@ -148,7 +152,7 @@ internal fun Step0Q7ToQ9(
     }
 
     Spacer(Modifier.height(12.dp))
-    SectionCard(title = "প্রশ্ন ৯: ধর্ম") {
+    SectionCard(title = "প্রশ্ন ৯: এই ব্যক্তি কোন ধর্মের অনুসারী?") {
         CodeDirectories.religions.forEach { rel ->
             ManualRadioRow(
                 label = rel.display,
@@ -185,14 +189,14 @@ internal fun Step1Q10(
 ) {
     val scAllowed = draft.q9ReligionCode in listOf("1", "4", "5")
 
-    SectionCard(title = "প্রশ্ন ১০(ক): তফশীলি জাতি (SC)") {
+    SectionCard(title = "প্রশ্ন ১০(ক): এই ব্যক্তি কি তফশীলি জাতি (SC)?") {
         if (!scAllowed) {
             WarningCalloutBox("ম্যানুয়াল নিয়ম: কেবলমাত্র হিন্দু (১), শিখ (৪) অথবা বৌদ্ধ (৫) ধর্মাবলম্বীদের ক্ষেত্রেই তফশীলি জাতি (SC) প্রযোজ্য।")
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             listOf("হ্যাঁ", "না").forEach { ans ->
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
+                    shape = RoundedCornerShape(10.dp),
                     border = BorderStroke(1.dp, if (draft.q10aIsSc == ans) CensusBluePrimary else BorderNeutral),
                     modifier = Modifier
                         .weight(1f)
@@ -201,7 +205,9 @@ internal fun Step1Q10(
                             onChange(
                                 draft.copy(
                                     q10aIsSc = ans,
-                                    q10aScName = if (ans == "হ্যাঁ") draft.q10aScName else ""
+                                    q10aScName = if (ans == "হ্যাঁ") draft.q10aScName else "",
+                                    q10cCasteChoice = if (ans == "হ্যাঁ") "" else draft.q10cCasteChoice,
+                                    q10cCasteName = if (ans == "হ্যাঁ") "" else draft.q10cCasteName
                                 )
                             )
                         }
@@ -215,7 +221,9 @@ internal fun Step1Q10(
                                 onChange(
                                     draft.copy(
                                         q10aIsSc = ans,
-                                        q10aScName = if (ans == "হ্যাঁ") draft.q10aScName else ""
+                                        q10aScName = if (ans == "হ্যাঁ") draft.q10aScName else "",
+                                        q10cCasteChoice = if (ans == "হ্যাঁ") "" else draft.q10cCasteChoice,
+                                        q10cCasteName = if (ans == "হ্যাঁ") "" else draft.q10cCasteName
                                     )
                                 )
                             }
@@ -236,7 +244,7 @@ internal fun Step1Q10(
     }
 
     Spacer(Modifier.height(12.dp))
-    SectionCard(title = "প্রশ্ন ১০(খ): তফশীলি উপজাতি (ST)") {
+    SectionCard(title = "প্রশ্ন ১০(খ): এই ব্যক্তি কি তফশীলি উপজাতি (ST)?") {
         Text(
             "তফশীলি উপজাতি (ST) যেকোনো ধর্মের ব্যক্তির ক্ষেত্রেই (ধর্ম না থাকলেও) প্রযোজ্য।",
             style = MaterialTheme.typography.bodySmall,
@@ -244,7 +252,7 @@ internal fun Step1Q10(
         )
         Spacer(Modifier.height(6.dp))
         ManualRadioRow(label = "হ্যাঁ", selected = draft.q10bIsSt == "হ্যাঁ", onClick = {
-            onChange(draft.copy(q10bIsSt = "হ্যাঁ"))
+            onChange(draft.copy(q10bIsSt = "হ্যাঁ", q10cCasteChoice = "", q10cCasteName = ""))
         })
         ManualRadioRow(label = "না", selected = draft.q10bIsSt == "না", onClick = {
             onChange(draft.copy(q10bIsSt = "না", q10bStName = ""))
@@ -260,30 +268,35 @@ internal fun Step1Q10(
         }
     }
 
+    val notScOrSt = !(scAllowed && draft.q10aIsSc == "হ্যাঁ") && draft.q10bIsSt != "হ্যাঁ"
     Spacer(Modifier.height(12.dp))
-    SectionCard(title = "প্রশ্ন ১০(গ): অন্যান্য জাতি / সম্প্রদায়") {
-        ManualRadioRow(
-            label = "জাতি / সম্প্রদায়ের নাম উল্লেখ করুন",
-            selected = draft.q10cCasteChoice == "NAME",
-            onClick = { onChange(draft.copy(q10cCasteChoice = "NAME")) }
-        )
-        ManualRadioRow(
-            label = "উল্লেখ করতে অনিচ্ছুক",
-            selected = draft.q10cCasteChoice == "DECLINED",
-            onClick = { onChange(draft.copy(q10cCasteChoice = "DECLINED", q10cCasteName = "")) }
-        )
-        ManualRadioRow(
-            label = "কোনো জাতি নেই",
-            selected = draft.q10cCasteChoice == "NONE",
-            onClick = { onChange(draft.copy(q10cCasteChoice = "NONE", q10cCasteName = "")) }
-        )
-        if (draft.q10cCasteChoice == "NAME") {
-            Spacer(Modifier.height(6.dp))
-            ManualOutlinedField(
-                label = "জাতি / সম্প্রদায়ের নাম",
-                value = draft.q10cCasteName,
-                onValueChange = { onChange(draft.copy(q10cCasteName = it)) }
+    SectionCard(title = "প্রশ্ন ১০(গ): যদি এই রাজ্য/কেন্দ্রশাসিত অঞ্চলের তফশীলি জাতি (SC) বা তফশীলি উপজাতি (ST)-এর তালিকাভুক্ত না হন, তবে জাতি কী?") {
+        if (!notScOrSt) {
+            WarningCalloutBox("ম্যানুয়াল নিয়ম (পৃ. ৭৭): প্রশ্ন ১০(ক) অথবা ১০(খ)-এ 'হ্যাঁ' নির্বাচিত হওয়ায় প্রশ্ন ১০(গ) প্রযোজ্য নয়।")
+        } else {
+            ManualRadioRow(
+                label = "জাতির নাম উল্লেখ করুন",
+                selected = draft.q10cCasteChoice == "NAME",
+                onClick = { onChange(draft.copy(q10cCasteChoice = "NAME")) }
             )
+            ManualRadioRow(
+                label = "জাতির নাম নথিভুক্ত করতে চান না",
+                selected = draft.q10cCasteChoice == "DECLINED",
+                onClick = { onChange(draft.copy(q10cCasteChoice = "DECLINED", q10cCasteName = "")) }
+            )
+            ManualRadioRow(
+                label = "কোনো জাতি নেই",
+                selected = draft.q10cCasteChoice == "NONE",
+                onClick = { onChange(draft.copy(q10cCasteChoice = "NONE", q10cCasteName = "")) }
+            )
+            if (draft.q10cCasteChoice == "NAME") {
+                Spacer(Modifier.height(6.dp))
+                ManualOutlinedField(
+                    label = "জাতির নাম লিখুন",
+                    value = draft.q10cCasteName,
+                    onValueChange = { onChange(draft.copy(q10cCasteName = it)) }
+                )
+            }
         }
     }
 }
@@ -299,7 +312,7 @@ internal fun Step2Q11ToQ12(
     }
 
     ParentSection(
-        title = "প্রশ্ন ১১: পিতার বিবরণ",
+        title = "প্রশ্ন ১১: এই ব্যক্তির পিতার বিবরণ কী? (নাম, জন্ম তারিখ, জন্মস্থান ও ধর্ম)",
         inHousehold = draft.q11FatherInHousehold,
         selectedMemberId = draft.q11FatherMemberId,
         name = draft.q11FatherName,
@@ -352,7 +365,7 @@ internal fun Step2Q11ToQ12(
     Spacer(Modifier.height(12.dp))
 
     ParentSection(
-        title = "প্রশ্ন ১২: মাতার বিবরণ",
+        title = "প্রশ্ন ১২: এই ব্যক্তির মাতার বিবরণ কী? (নাম, জন্ম তারিখ, জন্মস্থান ও ধর্ম)",
         inHousehold = draft.q12MotherInHousehold,
         selectedMemberId = draft.q12MotherMemberId,
         name = draft.q12MotherName,
@@ -520,7 +533,7 @@ internal fun Step3Q13ToQ14(
         draft.q13bDisabilityCodes.split(",").map { it.trim() }.filter { it.isNotBlank() }.toSet()
     }
 
-    SectionCard(title = "প্রশ্ন ১৩: প্রতিবন্ধকতা সংক্রান্ত তথ্য") {
+    SectionCard(title = "প্রশ্ন ১৩(ক): এই ব্যক্তির কি কোনো ধরনের প্রতিবন্ধকতা আছে?") {
         ManualRadioRow(label = "হ্যাঁ", selected = draft.q13aHasDisability == "হ্যাঁ", onClick = {
             onChange(draft.copy(q13aHasDisability = "হ্যাঁ"))
         })
@@ -528,6 +541,8 @@ internal fun Step3Q13ToQ14(
             onChange(draft.copy(q13aHasDisability = "না", q13bDisabilityCodes = ""))
         })
         if (draft.q13aHasDisability == "হ্যাঁ") {
+            Spacer(Modifier.height(6.dp))
+            WarningCalloutBox("একাধিক প্রতিবন্ধকতা থাকলে যে প্রতিবন্ধকতার অবস্থা সবচেয়ে গুরুতর, সেই ক্রম অনুসারে সর্বাধিক ৩টি নির্বাচন করুন (পৃ. ৮০)।")
             Spacer(Modifier.height(8.dp))
             OutlinedButton(
                 onClick = { showDisabilityDialog = true },
@@ -549,7 +564,7 @@ internal fun Step3Q13ToQ14(
         var tempError by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showDisabilityDialog = false },
-            title = { Text("প্রশ্ন ১৩(খ): সর্বাধিক ৩টি নির্বাচন করুন", style = MaterialTheme.typography.titleMedium) },
+            title = { Text("১৩(খ). কোন ধরনের প্রতিবন্ধকতা আছে? (সর্বাধিক ৩টি)", style = MaterialTheme.typography.titleMedium) },
             text = {
                 Column {
                     if (tempError.isNotBlank()) {
@@ -593,23 +608,23 @@ internal fun Step3Q13ToQ14(
     }
 
     Spacer(Modifier.height(12.dp))
-    SectionCard(title = "প্রশ্ন ১৪: মাতৃভাষা ও জানা অন্যান্য ভাষা") {
+    SectionCard(title = "প্রশ্ন ১৪: এই ব্যক্তির মাতৃভাষা ও জানা অন্যান্য ভাষা কী কী?") {
         PredictiveTextField(
-            label = "১৪(ক) মাতৃভাষা",
+            label = "১৪(ক). এই ব্যক্তির মাতৃভাষা কী?",
             value = draft.q14aMotherTongue,
             suggestions = CodeDirectories.motherTongues,
             onValueChange = { onChange(draft.copy(q14aMotherTongue = it)) }
         )
         Spacer(Modifier.height(10.dp))
         PredictiveTextField(
-            label = "১৪(খ) জানা অন্যান্য ভাষা - ১ (ঐচ্ছিক)",
+            label = "১৪(খ). এই ব্যক্তি আর কোন ভাষা জানেন? — ১ (ঐচ্ছিক)",
             value = draft.q14bOtherLang1,
             suggestions = CodeDirectories.motherTongues,
             onValueChange = { onChange(draft.copy(q14bOtherLang1 = it)) }
         )
         Spacer(Modifier.height(10.dp))
         PredictiveTextField(
-            label = "১৪(গ) জানা অন্যান্য ভাষা - ২ (ঐচ্ছিক)",
+            label = "১৪(গ). এই ব্যক্তি আর কোন ভাষা জানেন? — ২ (ঐচ্ছিক)",
             value = draft.q14cOtherLang2,
             suggestions = CodeDirectories.motherTongues,
             onValueChange = { onChange(draft.copy(q14cOtherLang2 = it)) }
@@ -628,7 +643,7 @@ internal fun Step4Q15ToQ17(
     val isLiterate = effectiveLit == "1"
     val eduCodeInt = draft.q17aHighestEduCode.toIntOrNull() ?: -1
 
-    SectionCard(title = "প্রশ্ন ১৫: সাক্ষরতা ও ডিজিটাল সাক্ষরতা") {
+    SectionCard(title = "প্রশ্ন ১৫(ক): এই ব্যক্তি কি সাক্ষর (পড়তে ও লিখতে পারেন)?") {
         if (isSixOrUnder) {
             WarningCalloutBox("বয়স ৬ বছর বা তার কম হলে স্বয়ংক্রিয়ভাবে নিরক্ষর (কোড ২) ধরা হয়।")
         }
@@ -651,7 +666,10 @@ internal fun Step4Q15ToQ17(
         }
         if (isLiterate) {
             Spacer(Modifier.height(8.dp))
-            Text("১৫(খ) ডিজিটালি সাক্ষর কিনা?", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold))
+            Text(
+                "১৫(খ). যদি সাক্ষর হন, তবে তিনি ডিজিটালভাবে সাক্ষর (কম্পিউটার/ইন্টারনেট ব্যবহারে সক্ষম) কি না?",
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold)
+            )
             ManualRadioRow(label = "হ্যাঁ (১)", selected = draft.q15bDigitallyLiterate == "1", onClick = {
                 onChange(draft.copy(q15bDigitallyLiterate = "1"))
             })
@@ -662,7 +680,7 @@ internal fun Step4Q15ToQ17(
     }
 
     Spacer(Modifier.height(12.dp))
-    SectionCard(title = "প্রশ্ন ১৬: শিক্ষা প্রতিষ্ঠানে উপস্থিতির অবস্থা") {
+    SectionCard(title = "প্রশ্ন ১৬: এই ব্যক্তি কি বর্তমানে কোনো শিক্ষা প্রতিষ্ঠানে পড়াশোনা করছেন?") {
         ManualRadioRow(
             label = "বর্তমানে পড়াশোনা করছেন",
             selected = draft.q16AttendanceMode == "ATTENDING",
@@ -693,9 +711,9 @@ internal fun Step4Q15ToQ17(
 
     if (isLiterate) {
         Spacer(Modifier.height(12.dp))
-        SectionCard(title = "প্রশ্ন ১৭: সর্বোচ্চ শিক্ষাগত যোগ্যতা") {
+        SectionCard(title = "প্রশ্ন ১৭: এই ব্যক্তির সর্বোচ্চ অর্জিত শিক্ষাগত যোগ্যতা কী?") {
             ManualCodeDropdown(
-                label = "১৭(ক) সর্বোচ্চ অর্জিত শিক্ষাগত স্তর (০–১৯)",
+                label = "১৭(ক). সর্বোচ্চ অর্জিত শিক্ষাগত স্তর কত? (০–১৯)",
                 selectedCode = draft.q17aHighestEduCode,
                 options = CodeDirectories.q17aEduLevels,
                 onSelected = { opt ->
@@ -711,7 +729,7 @@ internal fun Step4Q15ToQ17(
             if (eduCodeInt >= 11) {
                 Spacer(Modifier.height(8.dp))
                 ManualCodeDropdown(
-                    label = "১৭(খ) বিভাগ / শাখা (১১শ শ্রেণী বা তদূর্ধ্ব)",
+                    label = "১৭(খ). কোন বিভাগ বা শাখায় পড়াশোনা করেছেন? (১১শ শ্রেণি বা তদূর্ধ্ব)",
                     selectedCode = draft.q17bStreamCode,
                     options = CodeDirectories.q17bStreams,
                     onSelected = { onChange(draft.copy(q17bStreamCode = it.code)) }
@@ -732,30 +750,40 @@ internal fun Step5Q18ToQ22(
     val isWorker = draft.q18WorkStatusCode in listOf("1", "2", "3")
     val showOccInd = isWorker && draft.q19EconomicActivityCode in listOf("3", "4", "5", "6", "7", "8")
 
-    SectionCard(title = "প্রশ্ন ১৮: গত এক বছরে অর্থনৈতিক কাজকর্মের অবস্থা") {
-        allQ18.forEach { opt ->
+    SectionCard(title = "প্রশ্ন ১৮: বিগত এক বছরের মধ্যে কোনো সময় আর্থিক সম্পর্কযুক্ত কাজ করেছেন কি না?") {
+        Text("হ্যাঁ (কাজ করেছেন):", style = MaterialTheme.typography.labelLarge, color = CensusBluePrimary)
+        CodeDirectories.q18WorkerOptions.forEach { opt ->
             ManualRadioRow(
                 label = opt.display,
                 selected = draft.q18WorkStatusCode == opt.code,
                 onClick = {
-                    val worker = opt.code in listOf("1", "2", "3")
-                    onChange(
-                        draft.copy(
-                            q18WorkStatusCode = opt.code,
-                            q19EconomicActivityCode = if (worker) draft.q19EconomicActivityCode else "",
-                            q20Occupation = if (worker) draft.q20Occupation else "",
-                            q21Industry = if (worker) draft.q21Industry else "",
-                            q22ClassOfWorkerCode = if (worker) draft.q22ClassOfWorkerCode else ""
-                        )
-                    )
+                    onChange(draft.copy(q18WorkStatusCode = opt.code))
                 }
             )
         }
+        Spacer(Modifier.height(6.dp))
+        Text("না (কাজ করেননি):", style = MaterialTheme.typography.labelLarge, color = TextSecondary)
+        val nonWorker = allQ18.first { it.code == "4" }
+        ManualRadioRow(
+            label = nonWorker.display,
+            selected = draft.q18WorkStatusCode == "4",
+            onClick = {
+                onChange(
+                    draft.copy(
+                        q18WorkStatusCode = "4",
+                        q19EconomicActivityCode = "",
+                        q20Occupation = "",
+                        q21Industry = "",
+                        q22ClassOfWorkerCode = ""
+                    )
+                )
+            }
+        )
     }
 
     if (isWorker) {
         Spacer(Modifier.height(12.dp))
-        SectionCard(title = "প্রশ্ন ১৯: অর্থনৈতিক কাজের শ্রেণিবিভাগ") {
+        SectionCard(title = "প্রশ্ন ১৯: এই ব্যক্তির অর্থনৈতিক কাজের প্রধান শ্রেণি কী?") {
             CodeDirectories.q19Activities.forEach { opt ->
                 ManualRadioRow(
                     label = opt.display,
@@ -784,21 +812,21 @@ internal fun Step5Q18ToQ22(
         Spacer(Modifier.height(12.dp))
         SectionCard(title = "প্রশ্ন ২০–২২: পেশা, শিল্প ও কর্মীর শ্রেণি") {
             PredictiveTextField(
-                label = "প্রশ্ন ২০: পেশার বিবরণ (NCO-2015 নমুনা)",
+                label = "প্রশ্ন ২০: এই ব্যক্তির পেশার বিবরণ কী? (NCO-2015 নমুনা)",
                 value = draft.q20Occupation,
                 suggestions = CodeDirectories.occupationSuggestions,
                 onValueChange = { onChange(draft.copy(q20Occupation = it)) }
             )
             Spacer(Modifier.height(10.dp))
             PredictiveTextField(
-                label = "প্রশ্ন ২১: শিল্প / ব্যবসা / প্রতিষ্ঠানের ধরন (NIC-2025 নমুনা)",
+                label = "প্রশ্ন ২১: কোন শিল্প/ব্যবসা/প্রতিষ্ঠানে কাজ করেন? (NIC-2025 নমুনা)",
                 value = draft.q21Industry,
                 suggestions = CodeDirectories.industrySuggestions,
                 onValueChange = { onChange(draft.copy(q21Industry = it)) }
             )
             Spacer(Modifier.height(10.dp))
             ManualCodeDropdown(
-                label = "প্রশ্ন ২২: কর্মীর শ্রেণি (কোড ১–৪)",
+                label = "প্রশ্ন ২২: কর্মীর শ্রেণি অনুযায়ী এই ব্যক্তির অবস্থা কী? (কোড ১–৪)",
                 selectedCode = draft.q22ClassOfWorkerCode,
                 options = CodeDirectories.q22WorkerClasses,
                 onSelected = { onChange(draft.copy(q22ClassOfWorkerCode = it.code)) }

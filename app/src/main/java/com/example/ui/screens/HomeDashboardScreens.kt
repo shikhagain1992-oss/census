@@ -526,7 +526,8 @@ fun HouseholdListUpdateScreen(
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("বাড়ি: ${hh.buildingNumber} | গৃহ: ${hh.censusHouseNumber} | পরিবার: ${hh.householdNumber}", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                                    val linePrefix = if (hh.lineNumber.isNotBlank()) "লাইন: ${hh.lineNumber} | " else ""
+                                    Text("${linePrefix}বাড়ি: ${hh.buildingNumber} | গৃহ: ${hh.censusHouseNumber} | পরিবার: ${hh.householdNumber}", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                                     Surface(color = statusColor.copy(alpha = 0.12f), shape = RoundedCornerShape(6.dp)) {
                                         Text(statusText, color = statusColor, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                                     }
