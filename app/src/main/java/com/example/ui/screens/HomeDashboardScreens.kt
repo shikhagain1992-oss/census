@@ -71,7 +71,13 @@ import com.example.data.local.HouseholdMemberEntity
 import com.example.data.local.SyncLogEntity
 import com.example.data.local.TrainingAccountEntity
 import com.example.data.reference.CodeDirectories
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
 import com.example.data.sync.CloudSyncResult
+import com.example.data.sync.connectFirebaseCloudAccount
+import com.example.data.sync.disconnectFirebaseCloudAccount
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 import com.example.ui.AppRoute
 import com.example.ui.components.CensusTopBar
 import com.example.ui.components.FooterBranding
@@ -696,6 +702,18 @@ fun SyncScreen(
     onTriggerSync: () -> Unit
 ) {
     BackHandler { onBack() }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var cloudEmail by remember {
+        mutableStateOf(
+            if (isCloudConfigured) {
+                try { com.google.firebase.Firebase.auth.currentUser?.email ?: com.google.firebase.Firebase.auth.currentUser?.uid } catch (_: Throwable) { null }
+            } else null
+        )
+    }
+    var cloudAuthLoading by remember { mutableStateOf(false) }
+    var cloudAuthError by remember { mutableStateOf<String?>(null) }
+
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         CensusTopBar("সিঙ্ক করুন", showBack = true, onBack = onBack, includeStatusBarInset = true)
         Column(
@@ -706,16 +724,84 @@ fun SyncScreen(
                 .widthIn(max = 580.dp)
                 .align(Alignment.CenterHorizontally)
         ) {
+            if (isCloudConfigured) {
+                SectionCard(title = "Firebase ক্লাউড সিঙ্ক অ্যাকাউন্ট") {
+                    Text(
+                        text = if (!cloudEmail.isNullOrBlank()) {
+                            "ক্লাউড সিঙ্ক সংযুক্ত: $cloudEmail"
+                        } else {
+                            "আপনার ট্রেনিং লগইন Username/Password দিয়েই চলবে। ডেটা Firebase Firestore ক্লাউডে ব্যাকআপ রাখতে নিচের বোতাম থেকে সংযুক্ত করুন।"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (!cloudEmail.isNullOrBlank()) SuccessGreen else TextSecondary
+                    )
+                    if (!cloudAuthError.isNullOrBlank()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(cloudAuthError!!, style = MaterialTheme.typography.labelSmall, color = AlertRed)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    if (cloudEmail.isNullOrBlank()) {
+                        OutlinedButton(
+                            onClick = {
+                                cloudAuthError = null
+                                cloudAuthLoading = true
+                                connectFirebaseCloudAccount(
+                                    context = context,
+                                    scope = scope,
+                                    onSuccess = { email ->
+                                        cloudAuthLoading = false
+                                        cloudEmail = email
+                                    },
+                                    onCancelled = { cloudAuthLoading = false },
+                                    onError = { msg ->
+                                        cloudAuthLoading = false
+                                        cloudAuthError = msg
+                                    }
+                                )
+                            },
+                            enabled = !cloudAuthLoading,
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("connect_firebase_cloud_button")
+                        ) {
+                            if (cloudAuthLoading) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Spacer(Modifier.width(8.dp))
+                                Text("সংযুক্ত হচ্ছে...")
+                            } else {
+                                Text("Google দিয়ে ক্লাউড সিঙ্ক সংযুক্ত করুন")
+                            }
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = {
+                                disconnectFirebaseCloudAccount(context, scope) {
+                                    cloudEmail = null
+                                }
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("disconnect_firebase_cloud_button")
+                        ) {
+                            Text("ক্লাউড সিঙ্ক বিচ্ছিন্ন করুন", color = AlertRed)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+
             SectionCard(title = "সিঙ্ক সংযোগ অবস্থা") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = if (isCloudConfigured) Icons.Default.CloudDone else Icons.Default.CloudOff,
+                        imageVector = if (isCloudConfigured && !cloudEmail.isNullOrBlank()) Icons.Default.CloudDone else Icons.Default.CloudOff,
                         contentDescription = null,
-                        tint = if (isCloudConfigured) SuccessGreen else CensusBluePrimary
+                        tint = if (isCloudConfigured && !cloudEmail.isNullOrBlank()) SuccessGreen else CensusBluePrimary
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = if (isCloudConfigured) "Firebase Firestore ক্লাউড সংযুক্ত" else "অফলাইন ট্রেনিং স্টোরেজ মোড (কোনো সরকারি সার্ভার নয়)",
+                        text = when {
+                            isCloudConfigured && !cloudEmail.isNullOrBlank() -> "Firebase Firestore ক্লাউড সিঙ্ক সক্রিয়"
+                            isCloudConfigured -> "অফলাইন স্টোরেজ সক্রিয় (ক্লাউড সংযোগ ঐচ্ছিক)"
+                            else -> "অফলাইন ট্রেনিং স্টোরেজ মোড"
+                        },
                         style = MaterialTheme.typography.titleSmall
                     )
                 }

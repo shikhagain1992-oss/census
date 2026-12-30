@@ -1,50 +1,70 @@
 {
-  "appName": "Census PE Training",
-  "mode": "offline-first-with-optional-firestore",
-  "authentication": "Independent Training Username & Password (NO Google Sign-In)",
-  "collections": [
-    {
-      "path": "training_users/{userId}/enumeration_blocks/{ebId}",
-      "description": "Training Enumeration Block (EB) metadata and completion state isolated per userId.",
-      "fields": {
-        "ebNumber": "string",
-        "subEbNumber": "string",
-        "fullCode": "string",
-        "stateName": "string",
-        "districtName": "string",
-        "isMarkedComplete": "boolean",
-        "updatedAt": "number"
-      }
+  "entities": {
+    "EnumerationBlock": {
+      "title": "EnumerationBlock",
+      "description": "Training Enumeration Block (EB) metadata scoped to an authenticated Firebase user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID owning this EB." },
+        "ebNumber": { "type": "string", "description": "EB number." },
+        "subEbNumber": { "type": "string", "description": "Sub-EB number." },
+        "fullCode": { "type": "string", "description": "Full EB location code." },
+        "stateName": { "type": "string", "description": "State or UT name." },
+        "districtName": { "type": "string", "description": "District name." },
+        "isMarkedComplete": { "type": "boolean", "description": "Whether the EB is marked complete." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "ebNumber", "subEbNumber", "fullCode", "stateName", "districtName", "isMarkedComplete", "updatedAt"]
     },
-    {
-      "path": "training_users/{userId}/enumeration_blocks/{ebId}/households/{householdId}",
-      "description": "Training household records synced from Room SQLite.",
-      "fields": {
-        "buildingNumber": "string",
-        "censusHouseNumber": "string",
-        "householdNumber": "string",
-        "presentUse": "string",
-        "householdTypeCode": "string",
-        "currentMemberCount": "number",
-        "status": "string",
-        "seId": "string",
-        "updatedAt": "number"
-      }
+    "Household": {
+      "title": "Household",
+      "description": "Training household synced from Room SQLite.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID owning this household." },
+        "buildingNumber": { "type": "string", "description": "Building number." },
+        "censusHouseNumber": { "type": "string", "description": "Census house number." },
+        "householdNumber": { "type": "string", "description": "Household number." },
+        "presentUse": { "type": "string", "description": "Present use of census house." },
+        "householdTypeCode": { "type": "string", "description": "1=Normal, 2=Institutional, 3=Houseless." },
+        "currentMemberCount": { "type": "integer", "description": "Number of active household members." },
+        "status": { "type": "string", "enum": ["INCOMPLETE", "COMPLETE", "SYNCED", "VERIFIED"], "description": "Household completion status." },
+        "seId": { "type": "string", "description": "Optional Self-Enumeration ID." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "buildingNumber", "censusHouseNumber", "householdNumber", "presentUse", "householdTypeCode", "currentMemberCount", "status", "seId", "updatedAt"]
     },
-    {
-      "path": "training_users/{userId}/enumeration_blocks/{ebId}/households/{householdId}/members/{memberId}",
-      "description": "Training household member records (Q1-Q40 summary synced to Firestore).",
-      "fields": {
-        "serialNumber": "number",
-        "q1Name": "string",
-        "q2RelationshipCode": "string",
-        "q3GenderCode": "string",
-        "q4bAge": "string",
-        "q5MaritalStatusCode": "string",
-        "isComplete": "boolean",
-        "isDeletedInRevisional": "boolean",
-        "updatedAt": "number"
-      }
+    "Member": {
+      "title": "Member",
+      "description": "Training household member summary synced from Room SQLite.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID owning this member record." },
+        "serialNumber": { "type": "integer", "description": "Member serial number (immutable on death in revisional round)." },
+        "q1Name": { "type": "string", "description": "Member name." },
+        "q2RelationshipCode": { "type": "string", "description": "Relationship code (01-32)." },
+        "q3GenderCode": { "type": "string", "description": "Gender code (1-3)." },
+        "q4bAge": { "type": "string", "description": "Completed age string." },
+        "q5MaritalStatusCode": { "type": "string", "description": "Marital status code (1-5)." },
+        "isComplete": { "type": "boolean", "description": "Whether all Q1-Q40 fields are complete." },
+        "isDeletedInRevisional": { "type": "boolean", "description": "Soft-delete flag for revisional round death." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "serialNumber", "q1Name", "q2RelationshipCode", "q3GenderCode", "q4bAge", "q5MaritalStatusCode", "isComplete", "isDeletedInRevisional", "updatedAt"]
     }
-  ]
+  },
+  "firestore": {
+    "/training_users/{userId}/enumeration_blocks/{ebId}": {
+      "schema": { "$ref": "EnumerationBlock" },
+      "description": "Per-user isolated training Enumeration Blocks."
+    },
+    "/training_users/{userId}/enumeration_blocks/{ebId}/households/{householdId}": {
+      "schema": { "$ref": "Household" },
+      "description": "Per-user isolated training households."
+    },
+    "/training_users/{userId}/enumeration_blocks/{ebId}/households/{householdId}/members/{memberId}": {
+      "schema": { "$ref": "Member" },
+      "description": "Per-user isolated training household members."
+    }
+  }
 }

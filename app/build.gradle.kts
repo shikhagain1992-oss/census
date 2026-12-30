@@ -110,11 +110,12 @@ dependencies {
   // implementation(libs.firebase.ai)
   implementation(libs.firebase.firestore)
 
-  // Google Sign-In dependencies intentionally kept commented per user requirement (No Google Login).
-  // implementation(libs.firebase.auth)
-  // implementation(libs.androidx.credentials)
-  // implementation(libs.androidx.credentials.play.services)
-  // implementation(libs.googleid)
+  // Enabled for real authenticated Firebase Firestore cloud sync (linked optionally from SyncScreen;
+  // app startup login remains independent Training Username/Password + 6-digit OTP + PIN).
+  implementation(libs.firebase.auth)
+  implementation(libs.androidx.credentials)
+  implementation(libs.androidx.credentials.play.services)
+  implementation(libs.googleid)
   // implementation(libs.firebase.appcheck.recaptcha)
   // implementation(libs.firebase.appcheck.debug)
   implementation(libs.kotlinx.coroutines.android)

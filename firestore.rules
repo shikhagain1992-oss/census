@@ -1,29 +1,108 @@
 rules_version = '2';
 
-// Independent Census PE Training Simulator — Per-User Firestore Security Rules
-// Note: Enable Email/Password Authentication in your Firebase Console when attaching
-// google-services.json. Google Sign-In is intentionally disabled per project requirement.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Deny everything by default
+    // Global default-deny safety net
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // Per-user isolated training data matching CloudSyncManager.kt
-    match /training_users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+    function isSignedIn() {
+      return request.auth != null;
+    }
 
-      match /enumeration_blocks/{ebId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
 
-        match /households/{householdId} {
-          allow read, write: if request.auth != null && request.auth.uid == userId;
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
 
-          match /members/{memberId} {
-            allow read, write: if request.auth != null && request.auth.uid == userId;
-          }
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidEb(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.ebNumber is string && data.ebNumber.size() >= 1 && data.ebNumber.size() <= 40 &&
+             data.subEbNumber is string && data.subEbNumber.size() <= 20 &&
+             data.fullCode is string && data.fullCode.size() <= 80 &&
+             data.stateName is string && data.stateName.size() <= 80 &&
+             data.districtName is string && data.districtName.size() <= 80 &&
+             data.isMarkedComplete is bool &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidHousehold(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.buildingNumber is string && data.buildingNumber.size() <= 40 &&
+             data.censusHouseNumber is string && data.censusHouseNumber.size() <= 40 &&
+             data.householdNumber is string && data.householdNumber.size() <= 40 &&
+             data.presentUse is string && data.presentUse.size() <= 80 &&
+             data.householdTypeCode is string && data.householdTypeCode.size() <= 10 &&
+             data.currentMemberCount is int && data.currentMemberCount >= 0 && data.currentMemberCount <= 500 &&
+             data.status in ['INCOMPLETE', 'COMPLETE', 'SYNCED', 'VERIFIED'] &&
+             data.seId is string && data.seId.size() <= 30 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMember(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.serialNumber is int && data.serialNumber >= 1 && data.serialNumber <= 500 &&
+             data.q1Name is string && data.q1Name.size() <= 120 &&
+             data.q2RelationshipCode is string && data.q2RelationshipCode.size() <= 10 &&
+             data.q3GenderCode is string && data.q3GenderCode.size() <= 10 &&
+             data.q4bAge is string && data.q4bAge.size() <= 10 &&
+             data.q5MaritalStatusCode is string && data.q5MaritalStatusCode.size() <= 10 &&
+             data.isComplete is bool &&
+             data.isDeletedInRevisional is bool &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /training_users/{userId}/enumeration_blocks/{ebId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(ebId);
+      allow create: if isOwner(userId) && isValidId(ebId) &&
+                       incoming().keys().hasAll(['userId', 'ebNumber', 'subEbNumber', 'fullCode', 'stateName', 'districtName', 'isMarkedComplete', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'ebNumber', 'subEbNumber', 'fullCode', 'stateName', 'districtName', 'isMarkedComplete', 'updatedAt']) &&
+                       isValidEb(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(ebId) &&
+                       isValidEb(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['ebNumber', 'subEbNumber', 'fullCode', 'stateName', 'districtName', 'isMarkedComplete', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(ebId);
+
+      match /households/{householdId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(ebId) && isValidId(householdId);
+        allow create: if isOwner(userId) && isValidId(ebId) && isValidId(householdId) &&
+                         incoming().keys().hasAll(['userId', 'buildingNumber', 'censusHouseNumber', 'householdNumber', 'presentUse', 'householdTypeCode', 'currentMemberCount', 'status', 'seId', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'buildingNumber', 'censusHouseNumber', 'householdNumber', 'presentUse', 'householdTypeCode', 'currentMemberCount', 'status', 'seId', 'updatedAt']) &&
+                         isValidHousehold(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(ebId) && isValidId(householdId) &&
+                         isValidHousehold(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['buildingNumber', 'censusHouseNumber', 'householdNumber', 'presentUse', 'householdTypeCode', 'currentMemberCount', 'status', 'seId', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(ebId) && isValidId(householdId);
+
+        match /members/{memberId} {
+          allow list: if isOwner(userId);
+          allow get: if isOwner(userId) && isValidId(ebId) && isValidId(householdId) && isValidId(memberId);
+          allow create: if isOwner(userId) && isValidId(ebId) && isValidId(householdId) && isValidId(memberId) &&
+                           incoming().keys().hasAll(['userId', 'serialNumber', 'q1Name', 'q2RelationshipCode', 'q3GenderCode', 'q4bAge', 'q5MaritalStatusCode', 'isComplete', 'isDeletedInRevisional', 'updatedAt']) &&
+                           incoming().keys().hasOnly(['userId', 'serialNumber', 'q1Name', 'q2RelationshipCode', 'q3GenderCode', 'q4bAge', 'q5MaritalStatusCode', 'isComplete', 'isDeletedInRevisional', 'updatedAt']) &&
+                           isValidMember(incoming(), userId);
+          allow update: if isOwner(userId) && isValidId(ebId) && isValidId(householdId) && isValidId(memberId) &&
+                           isValidMember(incoming(), userId) &&
+                           incoming().userId == existing().userId &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['serialNumber', 'q1Name', 'q2RelationshipCode', 'q3GenderCode', 'q4bAge', 'q5MaritalStatusCode', 'isComplete', 'isDeletedInRevisional', 'updatedAt']);
+          allow delete: if isOwner(userId) && isValidId(ebId) && isValidId(householdId) && isValidId(memberId);
         }
       }
     }
