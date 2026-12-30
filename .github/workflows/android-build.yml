@@ -7,9 +7,14 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-debug-apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
 
@@ -23,17 +28,70 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Pre-flight check
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "=== System resources ==="
+          java -version
+          free -h
+          df -h .
+          echo "=== Required build files ==="
+          for f in \
+            build.gradle.kts \
+            settings.gradle.kts \
+            app/build.gradle.kts \
+            gradle.properties \
+            gradle/libs.versions.toml \
+            gradlew \
+            gradle/wrapper/gradle-wrapper.jar \
+            gradle/wrapper/gradle-wrapper.properties \
+            app/google-services.json \
+            app/src/main/res/values/firebase_applet_config.xml \
+            debug.keystore.base64 \
+            .env.example; do
+            if [ -f "$f" ]; then
+              echo "OK: $f ($(wc -c < "$f") bytes)"
+            else
+              echo "MISSING: $f"
+            fi
+          done
+          if [ ! -f .env ] && [ ! -f .env.example ]; then
+            echo "::warning::Both .env and .env.example are missing; creating empty .env for secrets plugin."
+            touch .env
+          fi
+
       - name: Configure Android SDK (API 37.0)
         shell: bash
         run: |
-          set +o pipefail
+          set -euo pipefail
           SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          mkdir -p "$SDK_DIR"
-          echo "Using Android SDK at: $SDK_DIR"
+          mkdir -p "$SDK_DIR" "$HOME/.android"
+          touch "$HOME/.android/repositories.cfg"
           echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "Using Android SDK at: $SDK_DIR"
 
-          # Locate or install Android command-line tools
+          download_cmdline_tools() {
+            echo "Downloading Android command-line tools..."
+            mkdir -p "$SDK_DIR/cmdline-tools"
+            rm -f /tmp/cmdline-tools.zip
+            rm -rf /tmp/cmdline-tools-extracted
+            if ! curl -fsSL --retry 3 --retry-delay 5 \
+              "https://dl.google.com/android/repository/commandlinetools-linux_latest.zip" \
+              -o /tmp/cmdline-tools.zip; then
+              echo "Generic latest URL failed; falling back to pinned revision 13114758..."
+              curl -fsSL --retry 3 --retry-delay 5 \
+                "https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip" \
+                -o /tmp/cmdline-tools.zip
+            fi
+            unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-tools-extracted
+            rm -rf "$SDK_DIR/cmdline-tools/latest"
+            mv /tmp/cmdline-tools-extracted/cmdline-tools "$SDK_DIR/cmdline-tools/latest"
+            rm -rf /tmp/cmdline-tools.zip /tmp/cmdline-tools-extracted
+            chmod +x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+          }
+
           SDKMANAGER=""
           if [ -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
             SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
@@ -46,44 +104,95 @@ jobs:
           fi
 
           if [ -z "$SDKMANAGER" ]; then
-            echo "Downloading Android command-line tools..."
-            mkdir -p "$SDK_DIR/cmdline-tools"
-            curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip" -o /tmp/cmdline-tools.zip
-            unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-tools-extracted
-            rm -rf "$SDK_DIR/cmdline-tools/latest"
-            mv /tmp/cmdline-tools-extracted/cmdline-tools "$SDK_DIR/cmdline-tools/latest"
-            rm -rf /tmp/cmdline-tools.zip /tmp/cmdline-tools-extracted
+            download_cmdline_tools
             SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
-            chmod +x "$SDKMANAGER"
           fi
 
-          echo "Accepting Android SDK licenses..."
-          yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses > /dev/null || true
-
-          echo "Installing platform-tools, build-tools;37.0.0, and platforms;android-37.0..."
-          "$SDKMANAGER" --sdk_root="$SDK_DIR" "platform-tools" "build-tools;37.0.0" "platforms;android-37.0" || {
-            echo "Exact 37.0 install failed, inspecting available Android 37 packages..."
-            PLATFORM_PKG="$("$SDKMANAGER" --sdk_root="$SDK_DIR" --list 2>/dev/null | grep -oE 'platforms;android-37[^ ]*' | head -n 1 || true)"
-            BT_PKG="$("$SDKMANAGER" --sdk_root="$SDK_DIR" --list 2>/dev/null | grep -oE 'build-tools;37[^ ]*' | head -n 1 || true)"
-            echo "Detected: PLATFORM_PKG=$PLATFORM_PKG BT_PKG=$BT_PKG"
-            if [ -n "$PLATFORM_PKG" ]; then
-              "$SDKMANAGER" --sdk_root="$SDK_DIR" "$PLATFORM_PKG"
-            fi
-            if [ -n "$BT_PKG" ]; then
-              "$SDKMANAGER" --sdk_root="$SDK_DIR" "$BT_PKG"
-            fi
+          accept_licenses() {
+            set +o pipefail
+            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1 || true
+            set -o pipefail
           }
 
+          accept_licenses
+
+          NEED_PLATFORM=1
+          NEED_BT=1
+          if [ -d "$SDK_DIR/platforms/android-37.0" ] || [ -d "$SDK_DIR/platforms/android-37" ]; then
+            NEED_PLATFORM=0
+          fi
+          if [ -d "$SDK_DIR/build-tools/37.0.0" ] || compgen -G "$SDK_DIR/build-tools/37.*" > /dev/null; then
+            NEED_BT=0
+          fi
+
+          if [ "$NEED_PLATFORM" -eq 1 ] || [ "$NEED_BT" -eq 1 ] || [ ! -d "$SDK_DIR/platform-tools" ]; then
+            echo "Installing platform-tools, build-tools;37.0.0, and platforms;android-37.0..."
+            if ! "$SDKMANAGER" --sdk_root="$SDK_DIR" "platform-tools" "build-tools;37.0.0" "platforms;android-37.0"; then
+              echo "Initial install failed; updating command-line tools and retrying across channels..."
+              download_cmdline_tools
+              SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+              accept_licenses
+              INSTALLED=0
+              for CH in 0 1 2; do
+                echo "Trying sdkmanager channel $CH..."
+                if "$SDKMANAGER" --sdk_root="$SDK_DIR" --channel="$CH" "platform-tools" "build-tools;37.0.0" "platforms;android-37.0"; then
+                  INSTALLED=1
+                  break
+                fi
+                PLATFORM_PKG="$("$SDKMANAGER" --sdk_root="$SDK_DIR" --channel="$CH" --list 2>/dev/null | grep -oE 'platforms;android-37[^[:space:]|]*' | sort -V | tail -n 1 || true)"
+                BT_PKG="$("$SDKMANAGER" --sdk_root="$SDK_DIR" --channel="$CH" --list 2>/dev/null | grep -oE 'build-tools;37[^[:space:]|]*' | sort -V | tail -n 1 || true)"
+                echo "Channel $CH detected: PLATFORM_PKG=${PLATFORM_PKG:-none} BT_PKG=${BT_PKG:-none}"
+                if [ -n "$PLATFORM_PKG" ] && [ -n "$BT_PKG" ]; then
+                  if "$SDKMANAGER" --sdk_root="$SDK_DIR" --channel="$CH" "platform-tools" "$BT_PKG" "$PLATFORM_PKG"; then
+                    INSTALLED=1
+                    break
+                  fi
+                fi
+              done
+              if [ "$INSTALLED" -eq 0 ]; then
+                echo "::error::Failed to install Android API 37 platform and build-tools."
+                "$SDKMANAGER" --sdk_root="$SDK_DIR" --list 2>/dev/null | grep -E 'platforms;android-|build-tools;' || true
+                exit 1
+              fi
+            fi
+          else
+            echo "Android API 37 platform and build-tools are already installed."
+          fi
+
+          # Create compatibility symlink for tools expecting platforms/android-37
+          if [ -d "$SDK_DIR/platforms/android-37.0" ] && [ ! -e "$SDK_DIR/platforms/android-37" ]; then
+            ln -s "$SDK_DIR/platforms/android-37.0" "$SDK_DIR/platforms/android-37"
+            echo "Created symlink: platforms/android-37 -> platforms/android-37.0"
+          fi
+
+          if ! compgen -G "$SDK_DIR/platforms/android-37*" > /dev/null; then
+            echo "::error::Android 37 platform directory missing under $SDK_DIR/platforms"
+            ls -la "$SDK_DIR/platforms" || true
+            exit 1
+          fi
+          if ! compgen -G "$SDK_DIR/build-tools/37*" > /dev/null; then
+            echo "::error::Android 37 build-tools directory missing under $SDK_DIR/build-tools"
+            ls -la "$SDK_DIR/build-tools" || true
+            exit 1
+          fi
+
           echo "Installed SDK components:"
-          ls -la "$SDK_DIR/platforms" "$SDK_DIR/build-tools" || true
+          ls -la "$SDK_DIR/platforms" "$SDK_DIR/build-tools"
 
       - name: Restore debug keystore for signing
         shell: bash
         run: |
+          set -euo pipefail
           if [ -f debug.keystore.base64 ] && [ ! -f debug.keystore ]; then
-            base64 -d debug.keystore.base64 > debug.keystore
-            echo "Restored debug.keystore from debug.keystore.base64"
-          elif [ ! -f debug.keystore ]; then
+            if tr -d '\r\n \t' < debug.keystore.base64 | base64 -d > debug.keystore 2>/dev/null \
+              && keytool -list -keystore debug.keystore -alias androiddebugkey -storepass android > /dev/null 2>&1; then
+              echo "Restored and verified debug.keystore from debug.keystore.base64"
+            else
+              echo "::warning::debug.keystore.base64 failed decode/verify; generating fallback debug keystore."
+              rm -f debug.keystore
+            fi
+          fi
+          if [ ! -f debug.keystore ]; then
             keytool -genkeypair -v \
               -keystore debug.keystore \
               -storepass android \
@@ -95,21 +204,62 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Set up Gradle 9.3.1
-        uses: gradle/actions/setup-gradle@v4
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
         with:
-          gradle-version: '9.3.1'
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
 
       - name: Build Debug APK
         shell: bash
         run: |
-          if [ -f ./gradlew ] && [ -f ./gradle/wrapper/gradle-wrapper.jar ]; then
-            chmod +x ./gradlew
-            ./gradlew :app:assembleDebug --no-daemon --no-configuration-cache -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8" --stacktrace
-          else
-            echo "Gradle wrapper incomplete in repo; using setup-gradle 9.3.1 binary."
-            gradle :app:assembleDebug --no-daemon --no-configuration-cache -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8" --stacktrace
+          set -euo pipefail
+          GRADLE_VERSION="9.3.1"
+          GRADLE_ARGS=(
+            ":app:assembleDebug"
+            "--no-daemon"
+            "--no-configuration-cache"
+            "-Dorg.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+            "-Dorg.gradle.workers.max=2"
+            "--stacktrace"
+          )
+
+          if [ -f gradle/wrapper/gradle-wrapper.properties ]; then
+            sed -i 's/networkTimeout=10000/networkTimeout=60000/' gradle/wrapper/gradle-wrapper.properties
           fi
+
+          USE_WRAPPER=0
+          if [ -f ./gradlew ] && [ -f ./gradle/wrapper/gradle-wrapper.jar ]; then
+            if unzip -tq ./gradle/wrapper/gradle-wrapper.jar > /dev/null 2>&1; then
+              sed -i 's/\r$//' ./gradlew
+              chmod +x ./gradlew
+              USE_WRAPPER=1
+            else
+              echo "::warning::gradle-wrapper.jar failed integrity check; downloading Gradle ${GRADLE_VERSION} directly."
+            fi
+          fi
+
+          if [ "$USE_WRAPPER" -eq 1 ]; then
+            echo "Building with project Gradle wrapper..."
+            ./gradlew "${GRADLE_ARGS[@]}"
+          else
+            echo "Downloading Gradle ${GRADLE_VERSION} directly..."
+            GRADLE_ZIP="/tmp/gradle-${GRADLE_VERSION}-bin.zip"
+            GRADLE_DIR="/tmp/gradle-${GRADLE_VERSION}"
+            curl -fsSL --retry 3 --retry-delay 5 \
+              "https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip" \
+              -o "$GRADLE_ZIP"
+            rm -rf "$GRADLE_DIR"
+            unzip -q "$GRADLE_ZIP" -d /tmp
+            rm -f "$GRADLE_ZIP"
+            "$GRADLE_DIR/bin/gradle" "${GRADLE_ARGS[@]}"
+          fi
+
+          ls -lh app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
