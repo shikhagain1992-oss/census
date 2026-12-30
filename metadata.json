@@ -1,0 +1,6 @@
+{
+  "name": "Census PE Training",
+  "description": "Independent Census 2027 Population Enumeration (PE) Bengali Training Simulator with offline-first Room storage, all 40 questions, supervisor verification, houseless, revisional round, and EB map training modules.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

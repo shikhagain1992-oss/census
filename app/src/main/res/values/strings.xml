@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">Census PE Training</string>
+    <string name="training_simulator_banner">স্বাধীন ট্রেনিং সিমুলেটর • সরকারি অ্যাপ নয়</string>
+    <string name="header_title">জনসংখ্যা গণনা প্রশিক্ষণ - ২০২৭</string>
+    <string name="header_subtitle">জনসংখ্যা গণনা (ট্রেনিং সিমুলেটর)</string>
+    <string name="cd_training_badge">ট্রেনিং সিমুলেটর প্রতীক</string>
+    <string name="cd_back">পিছিয়ে যান</string>
+    <string name="cd_home">হোম</string>
+    <string name="cd_menu">মেনু খুলুন</string>
+    <string name="cd_refresh">রিফ্রেশ করুন</string>
+    <string name="cd_captcha_refresh">নতুন ক্যাপচা</string>
+    <string name="cd_search">খুঁজুন</string>
+    <string name="cd_edit">এডিট করুন</string>
+    <string name="cd_delete">মুছে ফেলুন</string>
+    <string name="cd_forward">এগিয়ে যান</string>
+    <string name="cd_toggle_password">পাসওয়ার্ড দেখান বা লুকান</string>
+</resources>

@@ -1,0 +1,50 @@
+{
+  "appName": "Census PE Training",
+  "mode": "offline-first-with-optional-firestore",
+  "authentication": "Independent Training Username & Password (NO Google Sign-In)",
+  "collections": [
+    {
+      "path": "training_users/{userId}/enumeration_blocks/{ebId}",
+      "description": "Training Enumeration Block (EB) metadata and completion state isolated per userId.",
+      "fields": {
+        "ebNumber": "string",
+        "subEbNumber": "string",
+        "fullCode": "string",
+        "stateName": "string",
+        "districtName": "string",
+        "isMarkedComplete": "boolean",
+        "updatedAt": "number"
+      }
+    },
+    {
+      "path": "training_users/{userId}/enumeration_blocks/{ebId}/households/{householdId}",
+      "description": "Training household records synced from Room SQLite.",
+      "fields": {
+        "buildingNumber": "string",
+        "censusHouseNumber": "string",
+        "householdNumber": "string",
+        "presentUse": "string",
+        "householdTypeCode": "string",
+        "currentMemberCount": "number",
+        "status": "string",
+        "seId": "string",
+        "updatedAt": "number"
+      }
+    },
+    {
+      "path": "training_users/{userId}/enumeration_blocks/{ebId}/households/{householdId}/members/{memberId}",
+      "description": "Training household member records (Q1-Q40 summary synced to Firestore).",
+      "fields": {
+        "serialNumber": "number",
+        "q1Name": "string",
+        "q2RelationshipCode": "string",
+        "q3GenderCode": "string",
+        "q4bAge": "string",
+        "q5MaritalStatusCode": "string",
+        "isComplete": "boolean",
+        "isDeletedInRevisional": "boolean",
+        "updatedAt": "number"
+      }
+    }
+  ]
+}

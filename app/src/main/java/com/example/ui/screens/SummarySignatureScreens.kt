@@ -1,0 +1,466 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.data.local.HouseholdEntity
+import com.example.data.local.HouseholdMemberEntity
+import com.example.data.reference.CodeDirectories
+import com.example.data.reference.CodeOption
+import com.example.ui.components.CensusTopBar
+import com.example.ui.components.ManualCheckboxRow
+import com.example.ui.components.ManualDropdown
+import com.example.ui.components.ManualOutlinedField
+import com.example.ui.components.MemberHeaderStrip
+import com.example.ui.components.SectionCard
+import com.example.ui.components.SignaturePadCanvas
+import com.example.ui.components.WarningCalloutBox
+import com.example.ui.theme.BorderNeutral
+import com.example.ui.theme.CensusBluePrimary
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
+
+/** Member Q1-Q40 Summary screen matched to Manual p.144. */
+@Composable
+fun MemberSummaryScreen(
+    household: HouseholdEntity?,
+    member: HouseholdMemberEntity?,
+    allMembers: List<HouseholdMemberEntity>,
+    onBack: () -> Unit,
+    onEditMember: () -> Unit,
+    onProceedToSignature: () -> Unit
+) {
+    BackHandler { onBack() }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        CensusTopBar(
+            title = "সদস্যের তথ্য সারাংশ",
+            showBack = true,
+            onBack = onBack,
+            includeStatusBarInset = true
+        )
+        if (member == null) {
+            WarningCalloutBox("সদস্যের তথ্য পাওয়া যায়নি।", modifier = Modifier.padding(16.dp))
+            return@Column
+        }
+        MemberHeaderStrip(
+            censusHouseNo = household?.censusHouseNumber.orEmpty(),
+            serialNo = member.serialNumber,
+            name = member.q1Name
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(14.dp)
+        ) {
+            SectionCard(title = "সাধারণ তথ্য (প্রশ্ন ১–১০)") {
+                SummaryRow("১. নাম", member.q1Name)
+                SummaryRow("২. প্রধানের সাথে সম্পর্ক", lookupLabel(CodeDirectories.relationships, member.q2RelationshipCode))
+                SummaryRow("৩. লিঙ্গ", lookupLabel(CodeDirectories.genders, member.q3GenderCode))
+                val dob = listOf(member.q4aDobDay, member.q4aDobMonth, member.q4aDobYear).filter { it.isNotBlank() }.joinToString("/")
+                SummaryRow("৪(ক). জন্ম তারিখ", dob.ifBlank { "—" })
+                SummaryRow("৪(খ). বয়স", member.q4bAge)
+                SummaryRow("৫. বৈবাহিক অবস্থা", lookupLabel(CodeDirectories.maritalStatuses, member.q5MaritalStatusCode))
+                SummaryRow("৬. বিবাহের বয়স", member.q6AgeAtMarriage)
+                SummaryRow("৭. স্বামী/স্ত্রীর নাম", member.q7SpouseNames)
+                SummaryRow("৮. জাতীয়তা", lookupLabel(CodeDirectories.countries, member.q8NationalityCode).ifBlank { member.q8NationalityOther })
+                SummaryRow(
+                    "৯. ধর্ম",
+                    if (member.q9ReligionCode == "OTHER") member.q9ReligionOther
+                    else lookupLabel(CodeDirectories.religions, member.q9ReligionCode)
+                )
+                SummaryRow("১০(ক). তফশীলি জাতি (SC)", "${member.q10aIsSc} ${member.q10aScName}".trim())
+                SummaryRow("১০(খ). তফশীলি উপজাতি (ST)", "${member.q10bIsSt} ${member.q10bStName}".trim())
+                SummaryRow("১০(গ). অন্যান্য জাতি", when (member.q10cCasteChoice) {
+                    "NAME" -> member.q10cCasteName
+                    "DECLINED" -> "উল্লেখ করতে অনিচ্ছুক"
+                    "NONE" -> "কোনো জাতি নেই"
+                    else -> "—"
+                })
+            }
+
+            Spacer(Modifier.height(10.dp))
+            SectionCard(title = "পিতামাতা, প্রতিবন্ধকতা ও ভাষা (প্রশ্ন ১১–১৪)") {
+                SummaryRow("১১. পিতার নাম", member.q11FatherName)
+                SummaryRow("১২. মাতার নাম", member.q12MotherName)
+                val disText = if (member.q13aHasDisability == "হ্যাঁ") {
+                    val labels = member.q13bDisabilityCodes.split(",")
+                        .mapNotNull { code -> CodeDirectories.disabilities.firstOrNull { it.code == code.trim() }?.label }
+                    "হ্যাঁ (${labels.joinToString(", ")})"
+                } else member.q13aHasDisability
+                SummaryRow("১৩. প্রতিবন্ধকতা", disText)
+                SummaryRow("১৪(ক). মাতৃভাষা", member.q14aMotherTongue)
+                SummaryRow("১৪(খ/গ). অন্যান্য ভাষা", listOf(member.q14bOtherLang1, member.q14cOtherLang2).filter { it.isNotBlank() }.joinToString(", "))
+            }
+
+            Spacer(Modifier.height(10.dp))
+            SectionCard(title = "শিক্ষা ও কর্মসংস্থান (প্রশ্ন ১৫–২৫)") {
+                SummaryRow("১৫(ক). সাক্ষরতা", lookupLabel(CodeDirectories.literacyOptions, member.q15aLiteracyCode))
+                SummaryRow("১৫(খ). ডিজিটালি সাক্ষর", when (member.q15bDigitallyLiterate) { "1" -> "হ্যাঁ"; "2" -> "না"; else -> "—" })
+                val q16Opts = CodeDirectories.q16AttendingOptions + CodeDirectories.q16NotAttendingOptions
+                SummaryRow("১৬. শিক্ষা প্রতিষ্ঠানে উপস্থিতি", lookupLabel(q16Opts, member.q16AttendanceCode))
+                SummaryRow("১৭(ক). সর্বোচ্চ শিক্ষা", lookupLabel(CodeDirectories.q17aEduLevels, member.q17aHighestEduCode))
+                SummaryRow("১৭(খ). বিভাগ/শাখা", lookupLabel(CodeDirectories.q17bStreams, member.q17bStreamCode))
+                val q18All = CodeDirectories.q18WorkerOptions + CodeOption("4", "অ-কর্মী")
+                SummaryRow("১৮. কাজের অবস্থা", lookupLabel(q18All, member.q18WorkStatusCode))
+                SummaryRow("১৯. অর্থনৈতিক কাজ", lookupLabel(CodeDirectories.q19Activities, member.q19EconomicActivityCode))
+                SummaryRow("২০. পেশা", member.q20Occupation)
+                SummaryRow("২১. শিল্প", member.q21Industry)
+                SummaryRow("২২. কর্মীর শ্রেণি", lookupLabel(CodeDirectories.q22WorkerClasses, member.q22ClassOfWorkerCode))
+                SummaryRow("২৩. অ-অর্থনৈতিক কাজ", lookupLabel(CodeDirectories.q23NonEconomic, member.q23NonEconomicCode))
+                SummaryRow("২৪. কাজের সন্ধান", lookupLabel(CodeDirectories.q24SeekingWork, member.q24SeekingWorkCode))
+                SummaryRow("২৫. যাতায়াত", if (member.q25aDistanceKm.isNotBlank()) "${member.q25aDistanceKm} কিমি (${lookupLabel(CodeDirectories.q25bTravelModes, member.q25bTravelModeCode)})" else "—")
+            }
+
+            Spacer(Modifier.height(10.dp))
+            SectionCard(title = "স্থানান্তর, প্রজনন ও পরিচয়পত্র (প্রশ্ন ২৬–৪০)") {
+                SummaryRow("২৬. বাইরে জন্ম?", if (member.q26BornOutside) member.q26PlaceName.ifBlank { member.q26BirthScope } else "না")
+                SummaryRow("২৭. স্থানান্তরিত?", if (member.q27CameFromOutside) "${member.q27aPlaceName} (${member.q29DurationYears} বছর)" else "না")
+                SummaryRow("৩০. স্থায়ী ঠিকানা", if (member.q30SameAsCurrent) "বর্তমান ঠিকানার মতোই" else member.q30PlaceName)
+                if (member.q3GenderCode == "2" && member.q5MaritalStatusCode in listOf("2", "3", "4", "5")) {
+                    SummaryRow("৩১. জীবিত সন্তান (কন্যা/পুত্র)", "${member.q31SurvivingDaughters} / ${member.q31SurvivingSons}")
+                    SummaryRow("৩২. মোট জন্ম (কন্যা/পুত্র)", "${member.q32EverBornDaughters} / ${member.q32EverBornSons}")
+                    SummaryRow("৩৩. গত বছরে জন্ম", "${member.q33LastYearDaughters} / ${member.q33LastYearSons}")
+                }
+                SummaryRow("৩৪. কোভিড-১৯ টিকা", member.q34CovidVaccinated)
+                SummaryRow("৩৫. ব্যাঙ্ক অ্যাকাউন্ট", member.q35BankAccounts)
+                SummaryRow("৩৬. মোবাইল", if (member.q36HasMobile == "হ্যাঁ") member.q36MobileNumber else member.q36HasMobile)
+                SummaryRow("৩৭. আধার", if (member.q37HasAadhaar) member.q37AadhaarNumber.ifBlank { "হ্যাঁ" } else "না")
+                SummaryRow("৩৮. ভোটার আইডি", if (member.q38HasVoterId) member.q38VoterIdNumber.ifBlank { "হ্যাঁ" } else "না")
+                SummaryRow("৩৯. পাসপোর্ট", if (member.q39HasPassport) member.q39PassportNumber.ifBlank { "হ্যাঁ" } else "না")
+                SummaryRow("৪০. ড্রাইভিং লাইসেন্স", if (member.q40HasDrivingLicense) "হ্যাঁ" else "না")
+            }
+
+            Spacer(Modifier.height(14.dp))
+            val pendingCount = allMembers.count { !it.isComplete && !it.isDeletedInRevisional }
+            if (pendingCount > 0) {
+                WarningCalloutBox("এই পরিবারে এখনও $pendingCount জন সদস্যের তথ্য অসম্পূর্ণ রয়েছে।")
+                Spacer(Modifier.height(10.dp))
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(
+                    onClick = onEditMember,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("summary_edit_button")
+                ) {
+                    Text("এডিট করুন")
+                }
+                Button(
+                    onClick = onProceedToSignature,
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = CensusBluePrimary),
+                    modifier = Modifier
+                        .weight(1.4f)
+                        .heightIn(min = 48.dp)
+                        .testTag("summary_sign_button")
+                ) {
+                    Text("স্বাক্ষর করুন ও সেভ করুন")
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+@Composable
+private fun SummaryRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = TextSecondary,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = value.ifBlank { "—" },
+            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+            color = TextPrimary,
+            modifier = Modifier.weight(1f)
+        )
+    }
+    HorizontalDivider(color = BorderNeutral.copy(alpha = 0.35f))
+}
+
+private fun lookupLabel(list: List<CodeOption>, code: String): String =
+    list.firstOrNull { it.code == code }?.label ?: ""
+
+/** Respondent Signature Screen matched to Manual p.145 (left). */
+@Composable
+fun RespondentSignatureScreen(
+    household: HouseholdEntity?,
+    members: List<HouseholdMemberEntity>,
+    onBack: () -> Unit,
+    onSave: (respondentName: String, respondentSerial: Int, isWitness: Boolean, signature: String, unableNote: String) -> Unit
+) {
+    BackHandler { onBack() }
+
+    val activeMembers = remember(members) { members.filter { !it.isDeletedInRevisional } }
+    var ackRead by remember { mutableStateOf(false) }
+    var ackConsent by remember { mutableStateOf(false) }
+    var isWitness by remember { mutableStateOf(household?.respondentIsWitness ?: false) }
+    var unableToSign by remember { mutableStateOf(!household?.respondentSignatureNote.isNullOrBlank()) }
+    var unableNote by remember { mutableStateOf(household?.respondentSignatureNote.orEmpty()) }
+    var selectedIdx by remember(activeMembers) {
+        val initial = activeMembers.indexOfFirst { it.serialNumber == (household?.respondentSerialNo ?: 1) }
+        mutableIntStateOf(if (initial >= 0) initial else 0)
+    }
+    var witnessName by remember { mutableStateOf(if (household?.respondentIsWitness == true) household.respondentName else "") }
+    var hasInk by remember { mutableStateOf(false) }
+    var sigData by remember { mutableStateOf(household?.respondentSignature.orEmpty()) }
+    var clearTrigger by remember { mutableIntStateOf(0) }
+    var errorMsg by remember { mutableStateOf("") }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        CensusTopBar(
+            title = "উত্তরদাতার স্বাক্ষর",
+            showBack = true,
+            onBack = onBack,
+            includeStatusBarInset = true
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(14.dp)
+        ) {
+            SectionCard(title = "উত্তরদাতার ঘোষণা ও স্বাক্ষর (ট্রেনিং)") {
+                ManualCheckboxRow(
+                    label = "আমি ঘোষণা করছি যে প্রদত্ত সমস্ত তথ্য আমার জানা মতে সঠিক ও সত্য।",
+                    checked = ackRead,
+                    onCheckedChange = { ackRead = it }
+                )
+                ManualCheckboxRow(
+                    label = "আমি এই ট্রেনিং সিমুলেটরে নমুনা স্বাক্ষর সংরক্ষণে সম্মত আছি।",
+                    checked = ackConsent,
+                    onCheckedChange = { ackConsent = it }
+                )
+                Spacer(Modifier.height(6.dp))
+                ManualCheckboxRow(
+                    label = "উত্তরদাতা অনুপস্থিত বা নিরক্ষর হওয়ায় সাক্ষী স্বাক্ষর করছেন",
+                    checked = isWitness,
+                    onCheckedChange = { isWitness = it }
+                )
+                Spacer(Modifier.height(8.dp))
+                if (isWitness) {
+                    ManualOutlinedField(
+                        label = "সাক্ষীর নাম",
+                        value = witnessName,
+                        onValueChange = { witnessName = it }
+                    )
+                } else if (activeMembers.isNotEmpty()) {
+                    ManualDropdown(
+                        label = "উত্তরদাতা নির্বাচন করুন",
+                        selectedLabel = activeMembers.getOrNull(selectedIdx)?.let { "${it.serialNumber} - ${it.q1Name}" }.orEmpty(),
+                        options = activeMembers.map { "${it.serialNumber} - ${it.q1Name}" },
+                        onSelected = { idx, _ -> selectedIdx = idx }
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                ManualCheckboxRow(
+                    label = "স্বাক্ষর করতে অক্ষম / অস্বীকার করেছেন (কারণ লিখুন)",
+                    checked = unableToSign,
+                    onCheckedChange = { unableToSign = it }
+                )
+                if (unableToSign) {
+                    ManualOutlinedField(
+                        label = "কারণ / মন্তব্য",
+                        value = unableNote,
+                        onValueChange = { unableNote = it }
+                    )
+                } else {
+                    Text("স্বাক্ষর প্যানেলে আঙুল দিয়ে স্বাক্ষর করুন:", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    Spacer(Modifier.height(6.dp))
+                    SignaturePadCanvas(
+                        clearTrigger = clearTrigger,
+                        onSignedChange = { ink, encoded ->
+                            hasInk = ink
+                            sigData = encoded
+                        }
+                    )
+                }
+                if (errorMsg.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    WarningCalloutBox(errorMsg)
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            clearTrigger++
+                            hasInk = false
+                            sigData = ""
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                    ) {
+                        Text("মুছে ফেলুন")
+                    }
+                    OutlinedButton(
+                        onClick = onBack,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                    ) {
+                        Text("বাতিল করুন")
+                    }
+                    Button(
+                        onClick = {
+                            when {
+                                !ackRead || !ackConsent -> errorMsg = "অনুগ্রহ করে উভয় ঘোষণায় টিক দিন।"
+                                unableToSign && unableNote.isBlank() -> errorMsg = "স্বাক্ষর না করার কারণ লিখুন।"
+                                !unableToSign && !hasInk && sigData.isBlank() -> errorMsg = "অনুগ্রহ করে স্বাক্ষর করুন।"
+                                isWitness && witnessName.isBlank() -> errorMsg = "সাক্ষীর নাম লিখুন।"
+                                else -> {
+                                    errorMsg = ""
+                                    val chosen = activeMembers.getOrNull(selectedIdx)
+                                    val finalName = if (isWitness) witnessName.trim() else chosen?.q1Name.orEmpty()
+                                    val finalSerial = if (isWitness) 0 else chosen?.serialNumber ?: 1
+                                    onSave(finalName, finalSerial, isWitness, if (unableToSign) "" else sigData, if (unableToSign) unableNote.trim() else "")
+                                }
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = CensusBluePrimary),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("respondent_sig_save_button")
+                    ) {
+                        Text("সেভ করুন")
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Enumerator Signature Screen matched to Manual p.145 (right). */
+@Composable
+fun EnumeratorSignatureScreen(
+    household: HouseholdEntity?,
+    onBack: () -> Unit,
+    onComplete: (signature: String) -> Unit
+) {
+    BackHandler { onBack() }
+
+    var certified by remember { mutableStateOf(false) }
+    var hasInk by remember { mutableStateOf(false) }
+    var sigData by remember { mutableStateOf(household?.enumeratorSignature.orEmpty()) }
+    var clearTrigger by remember { mutableIntStateOf(0) }
+    var errorMsg by remember { mutableStateOf("") }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        CensusTopBar(
+            title = "গণনাকারীর স্বাক্ষর",
+            showBack = true,
+            onBack = onBack,
+            includeStatusBarInset = true
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(14.dp)
+        ) {
+            SectionCard(title = "গণনাকারীর প্রত্যয়ন ও স্বাক্ষর (ট্রেনিং)") {
+                Text(
+                    "পরিবার নং: ${household?.householdNumber.orEmpty()} • সেন্সাস গৃহ নং: ${household?.censusHouseNumber.orEmpty()}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
+                )
+                Spacer(Modifier.height(8.dp))
+                ManualCheckboxRow(
+                    label = "আমি প্রত্যয়ন করছি যে নির্দেশিকা অনুযায়ী এই পরিবারের সমস্ত সদস্যের তথ্য যথাযথভাবে সংগ্রহ করা হয়েছে।",
+                    checked = certified,
+                    onCheckedChange = { certified = it }
+                )
+                Spacer(Modifier.height(8.dp))
+                SignaturePadCanvas(
+                    clearTrigger = clearTrigger,
+                    onSignedChange = { ink, encoded ->
+                        hasInk = ink
+                        sigData = encoded
+                    }
+                )
+                if (errorMsg.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    WarningCalloutBox(errorMsg)
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            clearTrigger++
+                            hasInk = false
+                            sigData = ""
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                    ) {
+                        Text("মুছে ফেলুন")
+                    }
+                    OutlinedButton(
+                        onClick = onBack,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                    ) {
+                        Text("বাতিল করুন")
+                    }
+                    Button(
+                        onClick = {
+                            when {
+                                !certified -> errorMsg = "অনুগ্রহ করে প্রত্যয়ন চেকবক্সে টিক দিন।"
+                                !hasInk && sigData.isBlank() -> errorMsg = "অনুগ্রহ করে গণনাকারীর স্বাক্ষর করুন।"
+                                else -> onComplete(sigData)
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = CensusBluePrimary),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("enumerator_sig_save_button")
+                    ) {
+                        Text("সেভ করুন")
+                    }
+                }
+            }
+        }
+    }
+}
