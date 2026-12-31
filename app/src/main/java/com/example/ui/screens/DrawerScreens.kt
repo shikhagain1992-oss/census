@@ -95,6 +95,8 @@ import com.example.ui.components.ManualRadioRow
 import com.example.ui.components.SectionCard
 import com.example.ui.components.TrainingBadgeRow
 import com.example.ui.components.WarningCalloutBox
+import com.example.ui.i18n.AppStrings
+import com.example.ui.i18n.tr
 import com.example.ui.theme.AlertRed
 import com.example.ui.theme.AppBackgroundChoice
 import com.example.ui.theme.BorderNeutral
@@ -150,7 +152,7 @@ fun CensusDrawerContent(
                             color = TextSecondary
                         )
                         Text(
-                            text = "ডাউনলোড করা SE আইডি: $downloadedSeCount",
+                            text = "${tr("ডাউনলোড করা SE আইডি", "Downloaded SE IDs", "डाउनलोड की गई SE आईडी")}: $downloadedSeCount",
                             style = MaterialTheme.typography.labelSmall,
                             color = CensusBluePrimary
                         )
@@ -165,32 +167,32 @@ fun CensusDrawerContent(
             ) {
                 DrawerMenuRow(Icons.Default.Language, account?.language ?: "বাংলা", onClick = {})
                 HorizontalDivider(color = BorderNeutral.copy(alpha = 0.6f))
-                DrawerMenuRow(Icons.Default.Person, "প্রোফাইল (Profile)", testTag = "drawer_profile") {
+                DrawerMenuRow(Icons.Default.Person, tr("প্রোফাইল (Profile)", "Profile", "प्रोफ़ाइल (Profile)"), testTag = "drawer_profile") {
                     onNavigate(AppRoute.Profile)
                 }
-                DrawerMenuRow(Icons.Default.Info, "অ্যাপটি সম্পর্কে জানুন (About)", testTag = "drawer_about") {
+                DrawerMenuRow(Icons.Default.Info, tr("অ্যাপটি সম্পর্কে জানুন (About)", "About this App", "ऐप के बारे में (About)"), testTag = "drawer_about") {
                     onNavigate(AppRoute.About)
                 }
-                DrawerMenuRow(Icons.Default.Password, "পাসওয়ার্ড পরিবর্তন করুন (Change Password)", testTag = "drawer_change_password") {
+                DrawerMenuRow(Icons.Default.Password, tr("পাসওয়ার্ড পরিবর্তন করুন (Change Password)", "Change Password", "पासवर्ड बदलें"), testTag = "drawer_change_password") {
                     onNavigate(AppRoute.ChangePassword)
                 }
-                DrawerMenuRow(Icons.Default.Map, "গণনা ব্লকের (EB) মানচিত্র", testTag = "drawer_eb_map") {
+                DrawerMenuRow(Icons.Default.Map, tr("গণনা ব্লকের (EB) মানচিত্র", "Download EB Map", "गणना ब्लॉक (EB) मानचित्र"), testTag = "drawer_eb_map") {
                     onNavigate(AppRoute.DownloadEbMap)
                 }
-                DrawerMenuRow(Icons.Default.PhoneAndroid, "ডিভাইস পরীক্ষা করুন (Device Check)", testTag = "drawer_device_check") {
+                DrawerMenuRow(Icons.Default.PhoneAndroid, tr("ডিভাইস পরীক্ষা করুন (Device Check)", "Device Check", "डिवाइस जाँच (Device Check)"), testTag = "drawer_device_check") {
                     onNavigate(AppRoute.DeviceCheck)
                 }
-                DrawerMenuRow(Icons.AutoMirrored.Filled.HelpOutline, "হেল্প (Help)", testTag = "drawer_help") {
+                DrawerMenuRow(Icons.AutoMirrored.Filled.HelpOutline, tr("হেল্প (Help)", "Help", "सहायता (Help)"), testTag = "drawer_help") {
                     onNavigate(AppRoute.Help)
                 }
-                DrawerMenuRow(Icons.Default.Keyboard, "কী-বোর্ডের ভাষা কীভাবে পরিবর্তন করবেন", testTag = "drawer_keyboard") {
+                DrawerMenuRow(Icons.Default.Keyboard, tr("কী-বোর্ডের ভাষা কীভাবে পরিবর্তন করবেন", "How to change keyboard language", "कीबोर्ड की भाषा कैसे बदलें"), testTag = "drawer_keyboard") {
                     onNavigate(AppRoute.KeyboardLanguageGuide)
                 }
-                DrawerMenuRow(Icons.Default.SupervisorAccount, "সুপারভাইজার মডিউল (২০% যাচাই)", testTag = "drawer_supervisor") {
+                DrawerMenuRow(Icons.Default.SupervisorAccount, tr("সুপারভাইজার মডিউল (২০% যাচাই)", "Supervisor Module (20% check)", "सुपरवाइज़र मॉड्यूल (20% जाँच)"), testTag = "drawer_supervisor") {
                     onNavigate(AppRoute.SupervisorModule)
                 }
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = BorderNeutral.copy(alpha = 0.6f))
-                DrawerMenuRow(Icons.AutoMirrored.Filled.Logout, "লগ আউট (Logout)", tint = AlertRed, testTag = "drawer_logout") {
+                DrawerMenuRow(Icons.AutoMirrored.Filled.Logout, tr("লগ আউট (Logout)", "Logout", "लॉग आउट (Logout)"), tint = AlertRed, testTag = "drawer_logout") {
                     onLogoutClick()
                 }
             }
@@ -227,16 +229,24 @@ private fun DrawerMenuRow(
 fun LogoutConfirmDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("লগ আউট নিশ্চিত করুন", style = MaterialTheme.typography.titleMedium) },
-        text = { Text("আপনি কি নিশ্চিতভাবে লগ আউট করতে চান? আপনার সংরক্ষিত অফলাইন ট্রেনিং ডেটা ডিভাইসেই নিরাপদ থাকবে।") },
+        title = { Text(tr("লগ আউট নিশ্চিত করুন", "Confirm Logout", "लॉग आउट की पुष्टि करें"), style = MaterialTheme.typography.titleMedium) },
+        text = {
+            Text(
+                tr(
+                    "আপনি কি নিশ্চিতভাবে লগ আউট করতে চান? আপনার সংরক্ষিত অফলাইন ট্রেনিং ডেটা ডিভাইসেই নিরাপদ থাকবে।",
+                    "Are you sure you want to log out? Your saved offline training data stays safe on this device.",
+                    "क्या आप वाकई लॉग आउट करना चाहते हैं? आपका ऑफ़लाइन प्रशिक्षण डेटा सुरक्षित रहेगा।"
+                )
+            )
+        },
         confirmButton = {
             Button(
                 onClick = onConfirm,
                 colors = ButtonDefaults.buttonColors(containerColor = AlertRed)
-            ) { Text("হ্যাঁ, লগ আউট") }
+            ) { Text(tr("হ্যাঁ, লগ আউট", "Yes, Logout", "हाँ, लॉग आउट")) }
         },
         dismissButton = {
-            OutlinedButton(onClick = onDismiss) { Text("বাতিল করুন") }
+            OutlinedButton(onClick = onDismiss) { Text(AppStrings.cancel()) }
         }
     )
 }

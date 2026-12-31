@@ -59,6 +59,9 @@ import com.example.ui.screens.SelfEnumerationScreen
 import com.example.ui.screens.SetPinScreen
 import com.example.ui.screens.SupervisorModuleScreen
 import com.example.ui.screens.SyncScreen
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.ui.i18n.AppLang
+import com.example.ui.i18n.LocalAppLanguage
 import com.example.ui.theme.CensusTrainingTheme
 import kotlinx.coroutines.launch
 
@@ -97,6 +100,9 @@ fun CensusPeTrainingApp(viewModel: AppViewModel) {
     val currentEb = remember(ebs, selectedEbId) {
         ebs.firstOrNull { it.ebId == selectedEbId } ?: ebs.firstOrNull()
     }
+    val appLang = remember(account?.language) {
+        AppLang.fromLabel(account?.language)
+    }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -111,6 +117,7 @@ fun CensusPeTrainingApp(viewModel: AppViewModel) {
         }
     }
 
+    CompositionLocalProvider(LocalAppLanguage provides appLang) {
     CensusTrainingTheme(backgroundChoice = bgChoice) {
         ModalNavigationDrawer(
             drawerState = drawerState,
@@ -176,7 +183,7 @@ fun CensusPeTrainingApp(viewModel: AppViewModel) {
                             ebs = ebs,
                             selectedEb = currentEb,
                             onOpenMenu = { scope.launch { drawerState.open() } },
-                            onRefresh = { viewModel.showMessage("তালিকা রিফ্রেশ হয়েছে।") },
+                            onRefresh = { viewModel.refreshSelectedEb() },
                             onSelectEb = { viewModel.selectEb(it) },
                             onCreateEb = { viewModel.createOrUpdateEb(it) },
                             onStartEnumeration = { viewModel.navigateTo(AppRoute.EbDashboard) }
@@ -190,6 +197,7 @@ fun CensusPeTrainingApp(viewModel: AppViewModel) {
                         )
                         AppRoute.HouseholdListUpdate -> HouseholdListUpdateScreen(
                             households = households,
+                            members = allUserMembers,
                             onBack = { viewModel.navigateBack() },
                             onAddNew = { viewModel.startNewHouseholdDraft() },
                             onEditHousehold = { hh -> viewModel.editExistingHouseholdDraft(hh) },
@@ -239,7 +247,8 @@ fun CensusPeTrainingApp(viewModel: AppViewModel) {
                             draft = householdDraft,
                             seList = selfEnumerations,
                             onBack = { viewModel.navigateBack() },
-                            onContinue = { hasSe, seId -> viewModel.proceedFromSelfEnumeration(hasSe, seId) }
+                            onContinue = { hasSe, seId -> viewModel.proceedFromSelfEnumeration(hasSe, seId) },
+                            onConfirmMatchedSe = { seId -> viewModel.confirmMatchedSelfEnumeration(seId) }
                         )
                         is AppRoute.MemberList -> {
                             val hh = households.firstOrNull { it.householdId == r.householdId }
@@ -310,7 +319,8 @@ fun CensusPeTrainingApp(viewModel: AppViewModel) {
                                 onAddNextMember = { viewModel.navigateTo(AppRoute.MemberBasicQ1To6(r.householdId, null)) },
                                 onOpenMemberList = { viewModel.navigateTo(AppRoute.MemberList(r.householdId)) },
                                 onOpenIncompleteMember = { nextId -> viewModel.navigateTo(AppRoute.MemberQuestionsQ7To40(r.householdId, nextId, 0)) },
-                                onProceedToSignature = { viewModel.navigateTo(AppRoute.RespondentSignature(r.householdId)) }
+                                onProceedToSignature = { viewModel.navigateTo(AppRoute.RespondentSignature(r.householdId)) },
+                                onSwitchMember = { targetId -> viewModel.navigateTo(AppRoute.MemberSummary(r.householdId, targetId)) }
                             )
                         }
                         is AppRoute.RespondentSignature -> {
@@ -403,5 +413,6 @@ fun CensusPeTrainingApp(viewModel: AppViewModel) {
                 viewModel.logout()
             }
         )
+    }
     }
 }

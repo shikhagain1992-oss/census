@@ -8,8 +8,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +32,8 @@ import com.example.ui.components.ConfidentialBadge
 import com.example.ui.components.DirectJumpDialog
 import com.example.ui.components.MemberHeaderStrip
 import com.example.ui.components.WarningCalloutBox
+import com.example.ui.i18n.AppStrings
+import com.example.ui.i18n.tr
 import com.example.ui.theme.CensusBluePrimary
 import com.example.ui.theme.TextSecondary
 
@@ -47,8 +52,16 @@ fun QuestionFormScreen(
 
     if (initialMember == null) {
         Column(modifier = Modifier.fillMaxSize()) {
-            CensusTopBar(title = "জনগণনা প্রশ্নমালা", showBack = true, onBack = onBack, includeStatusBarInset = true)
-            WarningCalloutBox("সদস্যের তথ্য পাওয়া যায়নি।", modifier = Modifier.padding(16.dp))
+            CensusTopBar(
+                title = tr("জনগণনা প্রশ্নমালা", "Population Questionnaire", "जनगणना प्रश्नावली"),
+                showBack = true,
+                onBack = onBack,
+                includeStatusBarInset = true
+            )
+            WarningCalloutBox(
+                tr("সদস্যের তথ্য পাওয়া যায়নি।", "Member not found.", "सदस्य का विवरण नहीं मिला।"),
+                modifier = Modifier.padding(16.dp)
+            )
         }
         return
     }
@@ -57,6 +70,7 @@ fun QuestionFormScreen(
     var currentStep by remember(initialMember.memberId) { mutableIntStateOf(initialStep.coerceIn(0, 11)) }
     var errorMsg by remember { mutableStateOf("") }
     var showJumpDialog by remember { mutableStateOf(false) }
+    var missingStepsDialog by remember { mutableStateOf<List<Pair<Int, String>>>(emptyList()) }
 
     val scrollState = rememberScrollState()
     LaunchedEffect(currentStep) {
@@ -75,6 +89,17 @@ fun QuestionFormScreen(
         6 -> !(m.q18WorkStatusCode == "1" && m.q19EconomicActivityCode in listOf("1", "2", "3"))
         9 -> m.q3GenderCode == "2" && m.q5MaritalStatusCode in listOf("2", "3", "4", "5")
         else -> true
+    }
+
+    fun findMissingRequiredSteps(m: HouseholdMemberEntity): List<Pair<Int, String>> {
+        val list = mutableListOf<Pair<Int, String>>()
+        if (m.q9ReligionCode.isBlank()) list.add(0 to "Q9 (ধর্ম / Religion)")
+        if (m.q13aHasDisability.isBlank()) list.add(3 to "Q13(ক) (প্রতিবন্ধকতা / Disability)")
+        if (m.q14aMotherTongue.isBlank()) list.add(3 to "Q14(ক) (মাতৃভাষা / Mother Tongue)")
+        val effLit = if (ageYears != null && ageYears <= 6) "2" else m.q15aLiteracyCode
+        if (effLit.isBlank()) list.add(4 to "Q15(ক) (সাক্ষরতা / Literacy)")
+        if (m.q18WorkStatusCode.isBlank()) list.add(5 to "Q18 (কাজের অবস্থা / Work Status)")
+        return list
     }
 
     fun validateCurrentStep(): String? = when (currentStep) {
@@ -101,9 +126,12 @@ fun QuestionFormScreen(
         }
         11 -> {
             val aadhaarNorm = AuthCrypto.normalizeDigits(draft.q37AadhaarNumber)
+            val epicNorm = draft.q38VoterIdNumber.trim().uppercase()
             val passportNorm = draft.q39PassportNumber.trim().uppercase()
             when {
                 draft.q37HasAadhaar && aadhaarNorm.length != 12 -> "আধার নম্বর অবশ্যই ১২ সংখ্যার হতে হবে।"
+                draft.q38HasVoterId && epicNorm.isNotBlank() && !epicNorm.matches(Regex("^[A-Z0-9/]{6,16}$")) ->
+                    "ভোটার আইডি (EPIC) নম্বরটি সঠিক ফরম্যাটে দিন (৬–১৬টি ইংরেজি অক্ষর/সংখ্যা)।"
                 draft.q39HasPassport && !passportNorm.matches(Regex("^[A-Z][0-9]{7}$")) ->
                     "পাসপোর্ট নম্বর অবশ্যই ১টি ইংরেজি অক্ষর ও ৭টি সংখ্যা (যেমন A1234567) হতে হবে।"
                 else -> null
@@ -115,10 +143,57 @@ fun QuestionFormScreen(
     fun sanitizeDraft(m: HouseholdMemberEntity): HouseholdMemberEntity {
         val isSixOrUnder = ageYears != null && ageYears <= 6
         val scAllowed = m.q9ReligionCode in listOf("1", "4", "5")
+        val isScYes = scAllowed && m.q10aIsSc == "হ্যাঁ"
+        val isStYes = !isScYes && m.q10bIsSt == "হ্যাঁ"
+        val effLit = if (isSixOrUnder) "2" else m.q15aLiteracyCode
+        val isWorker = m.q18WorkStatusCode in listOf("1", "2", "3")
+        val isMainWorker = m.q18WorkStatusCode == "1"
+        val needsOccInd = isWorker && m.q19EconomicActivityCode in listOf("3", "4", "5", "6", "7", "8")
+        val needsCommute = isWorker && m.q19EconomicActivityCode in listOf("4", "5", "6", "7", "8")
+        val everMarriedFemale = m.q3GenderCode == "2" && m.q5MaritalStatusCode in listOf("2", "3", "4", "5")
+        val currentlyMarriedFemale = m.q3GenderCode == "2" && m.q5MaritalStatusCode == "2"
+        val isUnmarried = m.q5MaritalStatusCode == "1"
+        val noSpouse = m.q5MaritalStatusCode in listOf("1", "5")
+
         return m.copy(
-            q15aLiteracyCode = if (isSixOrUnder) "2" else m.q15aLiteracyCode,
-            q10aIsSc = if (!scAllowed) "না" else m.q10aIsSc,
-            q10aScName = if (!scAllowed) "" else m.q10aScName,
+            q6AgeAtMarriage = if (isUnmarried) "" else m.q6AgeAtMarriage,
+            q7SpouseNames = if (noSpouse) "" else m.q7SpouseNames,
+            q8NationalityOther = if (m.q8NationalityCode == "99") m.q8NationalityOther else "",
+            q9ReligionOther = if (m.q9ReligionCode == "OTHER") m.q9ReligionOther else "",
+            q10aIsSc = if (!scAllowed) "না" else if (isStYes) "না" else m.q10aIsSc,
+            q10aScName = if (!isScYes) "" else m.q10aScName,
+            q10bIsSt = if (isScYes) "না" else m.q10bIsSt,
+            q10bStName = if (!isStYes) "" else m.q10bStName,
+            q10cCasteChoice = if (isScYes || isStYes) "" else m.q10cCasteChoice,
+            q10cCasteName = if (isScYes || isStYes || m.q10cCasteChoice != "NAME") "" else m.q10cCasteName,
+            q11FatherCountryOther = if (m.q11FatherBirthScope == "OUTSIDE" && m.q11FatherCountryCode == "99") m.q11FatherCountryOther else "",
+            q12MotherCountryOther = if (m.q12MotherBirthScope == "OUTSIDE" && m.q12MotherCountryCode == "99") m.q12MotherCountryOther else "",
+            q13bDisabilityCodes = if (m.q13aHasDisability == "হ্যাঁ") m.q13bDisabilityCodes else "",
+            q15aLiteracyCode = effLit,
+            q15bDigitallyLiterate = if (effLit == "1") m.q15bDigitallyLiterate else "",
+            q17aHighestEduCode = if (effLit == "1") m.q17aHighestEduCode else "",
+            q17bStreamCode = if (effLit == "1" && (m.q17aHighestEduCode.toIntOrNull() ?: -1) >= 11) m.q17bStreamCode else "",
+            q19EconomicActivityCode = if (isWorker) m.q19EconomicActivityCode else "",
+            q20Occupation = if (needsOccInd) m.q20Occupation else "",
+            q21Industry = if (needsOccInd) m.q21Industry else "",
+            q22ClassOfWorkerCode = if (needsOccInd) m.q22ClassOfWorkerCode else "",
+            q23NonEconomicCode = if (isMainWorker) "" else m.q23NonEconomicCode,
+            q24SeekingWorkCode = if (isMainWorker) "" else m.q24SeekingWorkCode,
+            q25aDistanceKm = if (needsCommute) m.q25aDistanceKm else "",
+            q25aTravelHours = if (needsCommute) m.q25aTravelHours else "",
+            q25aTravelMinutes = if (needsCommute) m.q25aTravelMinutes else "",
+            q25bTravelModeCode = if (needsCommute) m.q25bTravelModeCode else "",
+            q26CountryOther = if (m.q26BornOutside && m.q26BirthScope == "OUTSIDE" && m.q26CountryCode == "99") m.q26CountryOther else "",
+            q27aCountryOther = if (m.q27CameFromOutside && m.q27aScope == "OUTSIDE" && m.q27aCountryCode == "99") m.q27aCountryOther else "",
+            q30CountryOther = if (!m.q30SameAsCurrent && m.q30OutsideIndia && m.q30CountryCode == "99") m.q30CountryOther else "",
+            q31SurvivingDaughters = if (everMarriedFemale) m.q31SurvivingDaughters else "0",
+            q31SurvivingSons = if (everMarriedFemale) m.q31SurvivingSons else "0",
+            q32EverBornDaughters = if (everMarriedFemale) m.q32EverBornDaughters else "0",
+            q32EverBornSons = if (everMarriedFemale) m.q32EverBornSons else "0",
+            q33LastYearDaughters = if (currentlyMarriedFemale) m.q33LastYearDaughters else "0",
+            q33LastYearSons = if (currentlyMarriedFemale) m.q33LastYearSons else "0",
+            q34CountryOther = if (m.q34CovidVaccinated == "হ্যাঁ" && m.q34VaccScope == "OUTSIDE" && m.q34CountryCode == "99") m.q34CountryOther else "",
+            q38VoterIdNumber = if (ageYears != null && ageYears < 18) "" else m.q38VoterIdNumber,
             q38HasVoterId = if (ageYears != null && ageYears < 18) false else m.q38HasVoterId,
             q40HasDrivingLicense = if (ageYears != null && ageYears < 16) false else m.q40HasDrivingLicense
         )
@@ -143,9 +218,17 @@ fun QuestionFormScreen(
         var next = currentStep + 1
         while (next <= 11 && !isStepApplicable(next, cleaned)) next++
         if (next > 11) {
-            val completed = cleaned.copy(isComplete = true, updatedAt = System.currentTimeMillis())
-            onSaveMember(completed) {
-                onOpenSummary(completed.householdId, completed.memberId)
+            val missing = findMissingRequiredSteps(cleaned)
+            if (missing.isNotEmpty()) {
+                draft = cleaned
+                onSaveMember(cleaned.copy(isComplete = false, updatedAt = System.currentTimeMillis())) {
+                    missingStepsDialog = missing
+                }
+            } else {
+                val completed = cleaned.copy(isComplete = true, updatedAt = System.currentTimeMillis())
+                onSaveMember(completed) {
+                    onOpenSummary(completed.householdId, completed.memberId)
+                }
             }
         } else {
             onSaveMember(cleaned) {
@@ -157,7 +240,7 @@ fun QuestionFormScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         CensusTopBar(
-            title = "জনগণনা প্রশ্নমালা (ধাপ ${currentStep + 1}/১২)",
+            title = "${tr("জনগণনা প্রশ্নমালা", "Questionnaire", "प्रश्नावली")} (${tr("ধাপ", "Step", "चरण")} ${currentStep + 1}/12)",
             showBack = true,
             onBack = { movePrevious() },
             showHome = true,
@@ -183,7 +266,7 @@ fun QuestionFormScreen(
         ) {
             ConfidentialBadge()
             Text(
-                text = stepSubtitle(currentStep),
+                text = AppStrings.stepSubtitle(currentStep),
                 style = MaterialTheme.typography.labelLarge,
                 color = TextSecondary,
                 modifier = Modifier.padding(bottom = 8.dp)
@@ -217,7 +300,7 @@ fun QuestionFormScreen(
                 onSaveMember(cleaned) { showJumpDialog = true }
             },
             onNext = { moveNext() },
-            nextLabel = if (currentStep == 11) "সারাংশ দেখুন" else "এগিয়ে যান"
+            nextLabel = if (currentStep == 11) AppStrings.viewSummary() else AppStrings.next()
         )
     }
 
@@ -228,19 +311,52 @@ fun QuestionFormScreen(
             onJumpToStep = { target -> currentStep = target.coerceIn(0, 11) }
         )
     }
-}
 
-private fun stepSubtitle(step: Int): String = when (step) {
-    0 -> "প্রশ্ন ৭–৯: স্বামী/স্ত্রী, জাতীয়তা ও ধর্ম"
-    1 -> "প্রশ্ন ১০: তফশীলি জাতি (SC), উপজাতি (ST) ও জাতি"
-    2 -> "প্রশ্ন ১১–১২: পিতা ও মাতার বিবরণ"
-    3 -> "প্রশ্ন ১৩–১৪: প্রতিবন্ধকতা ও ভাষা"
-    4 -> "প্রশ্ন ১৫–১৭: সাক্ষরতা ও শিক্ষা"
-    5 -> "প্রশ্ন ১৮–২২: অর্থনৈতিক কাজ, পেশা ও শিল্প"
-    6 -> "প্রশ্ন ২৩–২৫: অ-অর্থনৈতিক কাজ ও কর্মস্থলে যাতায়াত"
-    7 -> "প্রশ্ন ২৬–২৯: জন্মস্থান ও স্থানান্তর"
-    8 -> "প্রশ্ন ৩০: স্থায়ী বাসস্থানের ঠিকানা"
-    9 -> "প্রশ্ন ৩১–৩৩: প্রজনন সংক্রান্ত তথ্য"
-    10 -> "প্রশ্ন ৩৪–৩৬: কোভিড-১৯ টিকা, ব্যাঙ্ক ও মোবাইল"
-    else -> "প্রশ্ন ৩৭–৪০: পরিচয়পত্র সংক্রান্ত তথ্য"
+    if (missingStepsDialog.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { missingStepsDialog = emptyList() },
+            title = {
+                Text(
+                    tr("কিছু আবশ্যিক প্রশ্ন ফাঁকা রয়েছে", "Some required questions are unanswered", "कुछ अनिवार्य प्रश्न खाली हैं"),
+                    style = MaterialTheme.typography.titleMedium
+                )
+            },
+            text = {
+                Column {
+                    Text(
+                        tr(
+                            "নিচের প্রশ্নগুলো এখনো পূরণ হয়নি। তাই সদস্যটিকে এখনই 'সম্পূর্ণ' হিসেবে চিহ্নিত করা যায়নি:",
+                            "The following questions are unanswered, so this member cannot be marked Complete yet:",
+                            "निम्नलिखित प्रश्न अभी खाली हैं, इसलिए सदस्य को 'पूर्ण' चिह्नित नहीं किया जा सकता:"
+                        ),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    missingStepsDialog.forEach { (_, label) ->
+                        Text("• $label", style = MaterialTheme.typography.bodySmall, color = CensusBluePrimary)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val firstStep = missingStepsDialog.first().first
+                    missingStepsDialog = emptyList()
+                    currentStep = firstStep
+                }) {
+                    Text(tr("ফিরে গিয়ে পূরণ করুন", "Go back & fill", "वापस जाकर भरें"))
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = {
+                    val incomplete = sanitizeDraft(draft).copy(isComplete = false, updatedAt = System.currentTimeMillis())
+                    missingStepsDialog = emptyList()
+                    onSaveMember(incomplete) {
+                        onOpenSummary(incomplete.householdId, incomplete.memberId)
+                    }
+                }) {
+                    Text(tr("অসম্পূর্ণ রেখে সারাংশ", "Summary (Incomplete)", "अपूर्ण सारांश"))
+                }
+            }
+        )
+    }
 }

@@ -299,7 +299,7 @@ class TrainingRepository(
 
     suspend fun syncCompletedHouseholds(eb: EnumerationBlockEntity, userId: String): CloudSyncResult {
         val allHh = dao.getHouseholdsOnce(eb.ebId, userId)
-        val pending = allHh.filter { it.status == HouseholdEntity.STATUS_COMPLETE || it.status == HouseholdEntity.STATUS_SYNCED }
+        val pending = allHh.filter { it.status == HouseholdEntity.STATUS_COMPLETE }
         if (pending.isEmpty()) {
             return CloudSyncResult(
                 usedCloud = cloudSyncManager.isFirebaseConfigured(),

@@ -41,6 +41,8 @@ import com.example.ui.components.MemberHeaderStrip
 import com.example.ui.components.SectionCard
 import com.example.ui.components.SignaturePadCanvas
 import com.example.ui.components.WarningCalloutBox
+import com.example.ui.i18n.AppStrings
+import com.example.ui.i18n.tr
 import com.example.ui.theme.BorderNeutral
 import com.example.ui.theme.CensusBluePrimary
 import com.example.ui.theme.TextPrimary
@@ -57,19 +59,23 @@ fun MemberSummaryScreen(
     onAddNextMember: () -> Unit,
     onOpenMemberList: () -> Unit,
     onOpenIncompleteMember: (String) -> Unit,
-    onProceedToSignature: () -> Unit
+    onProceedToSignature: () -> Unit,
+    onSwitchMember: (String) -> Unit = {}
 ) {
     BackHandler { onBack() }
 
     Column(modifier = Modifier.fillMaxSize()) {
         CensusTopBar(
-            title = "সদস্যের তথ্য সারাংশ",
+            title = tr("সদস্যের তথ্য সারাংশ", "Member Summary", "सदस्य विवरण सारांश"),
             showBack = true,
             onBack = onBack,
             includeStatusBarInset = true
         )
         if (member == null) {
-            WarningCalloutBox("সদস্যের তথ্য পাওয়া যায়নি।", modifier = Modifier.padding(16.dp))
+            WarningCalloutBox(
+                tr("সদস্যের তথ্য পাওয়া যায়নি।", "Member not found.", "सदस्य का विवरण नहीं मिला।"),
+                modifier = Modifier.padding(16.dp)
+            )
             return@Column
         }
         MemberHeaderStrip(
@@ -83,7 +89,21 @@ fun MemberSummaryScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(14.dp)
         ) {
-            SectionCard(title = "সাধারণ তথ্য (প্রশ্ন ১–১০)") {
+            // Exact Manual p.144 member switcher dropdown inside Summary screen
+            val switchableMembers = remember(allMembers) {
+                allMembers.filter { !it.isDeletedInRevisional }.sortedBy { it.serialNumber }
+            }
+            if (switchableMembers.size > 1) {
+                ManualDropdown(
+                    label = tr("সদস্য নির্বাচন করুন (সারাংশ)", "Switch member (Summary)", "सदस्य चुनें (सारांश)"),
+                    selectedLabel = "${member.serialNumber} - ${member.q1Name}",
+                    options = switchableMembers.map { "${it.serialNumber} - ${it.q1Name}" },
+                    onSelected = { idx, _ -> onSwitchMember(switchableMembers[idx].memberId) }
+                )
+                Spacer(Modifier.height(10.dp))
+            }
+
+            SectionCard(title = tr("সাধারণ তথ্য (প্রশ্ন ১–১০)", "General Information (Q1–Q10)", "सामान्य जानकारी (प्रश्न 1–10)")) {
                 SummaryRow("১. নাম", member.q1Name)
                 SummaryRow("২. প্রধানের সাথে সম্পর্ক", lookupLabel(CodeDirectories.relationships, member.q2RelationshipCode))
                 SummaryRow("৩. লিঙ্গ", lookupLabel(CodeDirectories.genders, member.q3GenderCode))
@@ -93,7 +113,11 @@ fun MemberSummaryScreen(
                 SummaryRow("৫. বৈবাহিক অবস্থা", lookupLabel(CodeDirectories.maritalStatuses, member.q5MaritalStatusCode))
                 SummaryRow("৬. বিবাহের বয়স", member.q6AgeAtMarriage)
                 SummaryRow("৭. স্বামী/স্ত্রীর নাম", member.q7SpouseNames)
-                SummaryRow("৮. জাতীয়তা", lookupLabel(CodeDirectories.countries, member.q8NationalityCode).ifBlank { member.q8NationalityOther })
+                SummaryRow(
+                    "৮. জাতীয়তা",
+                    if (member.q8NationalityCode == "99") member.q8NationalityOther.ifBlank { "অন্যান্য দেশ" }
+                    else lookupLabel(CodeDirectories.countries, member.q8NationalityCode)
+                )
                 SummaryRow(
                     "৯. ধর্ম",
                     if (member.q9ReligionCode == "OTHER") member.q9ReligionOther
@@ -110,9 +134,25 @@ fun MemberSummaryScreen(
             }
 
             Spacer(Modifier.height(10.dp))
-            SectionCard(title = "পিতামাতা, প্রতিবন্ধকতা ও ভাষা (প্রশ্ন ১১–১৪)") {
-                SummaryRow("১১. পিতার নাম", member.q11FatherName)
-                SummaryRow("১২. মাতার নাম", member.q12MotherName)
+            SectionCard(title = tr("পিতামাতা, প্রতিবন্ধকতা ও ভাষা (প্রশ্ন ১১–১৪)", "Parents, Disability & Language (Q11–Q14)", "माता-पिता, दिव्यांगता और भाषा (प्रश्न 11–14)")) {
+                SummaryRow(
+                    "১১. পিতার বিবরণ",
+                    formatParentSummary(
+                        member.q11FatherName, member.q11FatherDob, member.q11FatherBirthScope,
+                        member.q11FatherStateCode, member.q11FatherDistrictCode, member.q11FatherPlaceName,
+                        member.q11FatherCountryCode, member.q11FatherCountryOther,
+                        member.q11FatherReligionCode, member.q11FatherReligionOther
+                    )
+                )
+                SummaryRow(
+                    "১২. মাতার বিবরণ",
+                    formatParentSummary(
+                        member.q12MotherName, member.q12MotherDob, member.q12MotherBirthScope,
+                        member.q12MotherStateCode, member.q12MotherDistrictCode, member.q12MotherPlaceName,
+                        member.q12MotherCountryCode, member.q12MotherCountryOther,
+                        member.q12MotherReligionCode, member.q12MotherReligionOther
+                    )
+                )
                 val disText = if (member.q13aHasDisability == "হ্যাঁ") {
                     val labels = member.q13bDisabilityCodes.split(",")
                         .mapNotNull { code -> CodeDirectories.disabilities.firstOrNull { it.code == code.trim() }?.label }
@@ -124,7 +164,7 @@ fun MemberSummaryScreen(
             }
 
             Spacer(Modifier.height(10.dp))
-            SectionCard(title = "শিক্ষা ও কর্মসংস্থান (প্রশ্ন ১৫–২৫)") {
+            SectionCard(title = tr("শিক্ষা ও কর্মসংস্থান (প্রশ্ন ১৫–২৫)", "Education & Work (Q15–Q25)", "शिक्षा और कार्य (प्रश्न 15–25)")) {
                 SummaryRow("১৫(ক). সাক্ষরতা", lookupLabel(CodeDirectories.literacyOptions, member.q15aLiteracyCode))
                 SummaryRow("১৫(খ). ডিজিটালি সাক্ষর", when (member.q15bDigitallyLiterate) { "1" -> "হ্যাঁ"; "2" -> "না"; else -> "—" })
                 val q16Opts = CodeDirectories.q16AttendingOptions + CodeDirectories.q16NotAttendingOptions
@@ -139,20 +179,74 @@ fun MemberSummaryScreen(
                 SummaryRow("২২. কর্মীর শ্রেণি", lookupLabel(CodeDirectories.q22WorkerClasses, member.q22ClassOfWorkerCode))
                 SummaryRow("২৩. অ-অর্থনৈতিক কাজ", lookupLabel(CodeDirectories.q23NonEconomic, member.q23NonEconomicCode))
                 SummaryRow("২৪. কাজের সন্ধান", lookupLabel(CodeDirectories.q24SeekingWork, member.q24SeekingWorkCode))
-                SummaryRow("২৫. যাতায়াত", if (member.q25aDistanceKm.isNotBlank()) "${member.q25aDistanceKm} কিমি (${lookupLabel(CodeDirectories.q25bTravelModes, member.q25bTravelModeCode)})" else "—")
+                val commuteStr = listOfNotNull(
+                    member.q25aDistanceKm.takeIf { it.isNotBlank() }?.let { "$it কিমি" },
+                    if (member.q25aTravelHours.isNotBlank() || member.q25aTravelMinutes.isNotBlank())
+                        "${member.q25aTravelHours.ifBlank { "0" }}ঘ ${member.q25aTravelMinutes.ifBlank { "0" }}মি" else null,
+                    lookupLabel(CodeDirectories.q25bTravelModes, member.q25bTravelModeCode).takeIf { it.isNotBlank() }
+                ).joinToString(" • ")
+                SummaryRow("২৫. যাতায়াত", commuteStr)
             }
 
             Spacer(Modifier.height(10.dp))
-            SectionCard(title = "স্থানান্তর, প্রজনন ও পরিচয়পত্র (প্রশ্ন ২৬–৪০)") {
-                SummaryRow("২৬. বাইরে জন্ম?", if (member.q26BornOutside) member.q26PlaceName.ifBlank { member.q26BirthScope } else "না")
-                SummaryRow("২৭. স্থানান্তরিত?", if (member.q27CameFromOutside) "${member.q27aPlaceName} (${member.q29DurationYears} বছর)" else "না")
-                SummaryRow("৩০. স্থায়ী ঠিকানা", if (member.q30SameAsCurrent) "বর্তমান ঠিকানার মতোই" else member.q30PlaceName)
+            SectionCard(title = tr("স্থানান্তর, প্রজনন ও পরিচয়পত্র (প্রশ্ন ২৬–৪০)", "Migration, Fertility & IDs (Q26–Q40)", "प्रवासन, प्रजनन और पहचान पत्र (प्रश्न 26–40)")) {
+                val birthSummary = if (!member.q26BornOutside) "একই গ্রাম/শহর"
+                else when (member.q26BirthScope) {
+                    "SEA" -> "সমুদ্রপথে জন্ম"
+                    "OUTSIDE" -> listOf(
+                        if (member.q26CountryCode == "99") member.q26CountryOther else lookupLabel(CodeDirectories.countries, member.q26CountryCode),
+                        member.q26PlaceName
+                    ).filter { it.isNotBlank() }.joinToString(", ")
+                    else -> formatIndiaLocation(member.q26StateCode, member.q26DistrictCode, member.q26PlaceName)
+                }
+                SummaryRow("২৬. জন্মস্থান", birthSummary)
+                val migPlace = if (!member.q27CameFromOutside) "না"
+                else {
+                    val loc = if (member.q27aScope == "OUTSIDE") {
+                        listOf(
+                            if (member.q27aCountryCode == "99") member.q27aCountryOther else lookupLabel(CodeDirectories.countries, member.q27aCountryCode),
+                            member.q27aPlaceName
+                        ).filter { it.isNotBlank() }.joinToString(", ")
+                    } else formatIndiaLocation(member.q27aStateCode, member.q27aDistrictCode, member.q27aPlaceName)
+                    val ru = lookupLabel(CodeDirectories.q27bRuralUrban, member.q27bRuralUrbanCode)
+                    listOfNotNull(
+                        loc.takeIf { it.isNotBlank() },
+                        ru.takeIf { it.isNotBlank() },
+                        member.q29DurationYears.takeIf { it.isNotBlank() }?.let { "$it বছর" }
+                    ).joinToString(" • ").ifBlank { "হ্যাঁ" }
+                }
+                SummaryRow("২৭/২৯. পূর্ববর্তী বাসস্থান", migPlace)
+                if (member.q27CameFromOutside) {
+                    SummaryRow("২৮. স্থানান্তরের কারণ", lookupLabel(CodeDirectories.q28MigrationReasons, member.q28MigrationReasonCode))
+                }
+                val permAddr = when {
+                    member.q30SameAsCurrent -> "বর্তমান ঠিকানার মতোই"
+                    member.q30SameAsHead -> "পরিবার প্রধানের স্থায়ী ঠিকানার মতোই"
+                    member.q30OutsideIndia -> listOf(
+                        if (member.q30CountryCode == "99") member.q30CountryOther else lookupLabel(CodeDirectories.countries, member.q30CountryCode),
+                        member.q30PlaceName,
+                        member.q30HouseLocality
+                    ).filter { it.isNotBlank() }.joinToString(", ")
+                    else -> listOf(
+                        member.q30HouseLocality,
+                        formatIndiaLocation(member.q30StateCode, member.q30DistrictCode, member.q30PlaceName)
+                    ).filter { it.isNotBlank() }.joinToString(", ")
+                }
+                SummaryRow("৩০. স্থায়ী ঠিকানা", permAddr)
                 if (member.q3GenderCode == "2" && member.q5MaritalStatusCode in listOf("2", "3", "4", "5")) {
                     SummaryRow("৩১. জীবিত সন্তান (কন্যা/পুত্র)", "${member.q31SurvivingDaughters} / ${member.q31SurvivingSons}")
                     SummaryRow("৩২. মোট জন্ম (কন্যা/পুত্র)", "${member.q32EverBornDaughters} / ${member.q32EverBornSons}")
-                    SummaryRow("৩৩. গত বছরে জন্ম", "${member.q33LastYearDaughters} / ${member.q33LastYearSons}")
+                    if (member.q5MaritalStatusCode == "2") {
+                        SummaryRow("৩৩. গত বছরে জন্ম", "${member.q33LastYearDaughters} / ${member.q33LastYearSons}")
+                    }
                 }
-                SummaryRow("৩৪. কোভিড-১৯ টিকা", member.q34CovidVaccinated)
+                val vaccSummary = if (member.q34CovidVaccinated == "হ্যাঁ") {
+                    val vLoc = if (member.q34VaccScope == "OUTSIDE") {
+                        if (member.q34CountryCode == "99") member.q34CountryOther else lookupLabel(CodeDirectories.countries, member.q34CountryCode)
+                    } else formatIndiaLocation(member.q34StateCode, member.q34DistrictCode, "")
+                    if (vLoc.isNotBlank()) "হ্যাঁ ($vLoc)" else "হ্যাঁ"
+                } else member.q34CovidVaccinated
+                SummaryRow("৩৪. কোভিড-১৯ টিকা", vaccSummary)
                 SummaryRow("৩৫. ব্যাঙ্ক অ্যাকাউন্ট", member.q35BankAccounts)
                 SummaryRow("৩৬. মোবাইল", if (member.q36HasMobile == "হ্যাঁ") member.q36MobileNumber else member.q36HasMobile)
                 SummaryRow("৩৭. আধার", if (member.q37HasAadhaar) member.q37AadhaarNumber.ifBlank { "হ্যাঁ" } else "না")
@@ -308,6 +402,41 @@ private fun SummaryRow(label: String, value: String) {
 
 private fun lookupLabel(list: List<CodeOption>, code: String): String =
     list.firstOrNull { it.code == code }?.label ?: ""
+
+private fun formatIndiaLocation(stateCode: String, districtCode: String, placeName: String): String {
+    val state = lookupLabel(CodeDirectories.allStateCodes, stateCode)
+    val district = if (stateCode.isNotBlank() && districtCode.isNotBlank()) {
+        lookupLabel(CodeDirectories.districtsForState(stateCode), districtCode)
+    } else ""
+    return listOf(placeName, district, state).filter { it.isNotBlank() }.joinToString(", ")
+}
+
+private fun formatParentSummary(
+    name: String,
+    dob: String,
+    birthScope: String,
+    stateCode: String,
+    districtCode: String,
+    placeName: String,
+    countryCode: String,
+    countryOther: String,
+    religionCode: String,
+    religionOther: String
+): String {
+    val loc = if (birthScope == "OUTSIDE") {
+        listOf(
+            if (countryCode == "99") countryOther else lookupLabel(CodeDirectories.countries, countryCode),
+            placeName
+        ).filter { it.isNotBlank() }.joinToString(", ")
+    } else formatIndiaLocation(stateCode, districtCode, placeName)
+    val rel = if (religionCode == "OTHER") religionOther else lookupLabel(CodeDirectories.religions, religionCode)
+    return listOfNotNull(
+        name.takeIf { it.isNotBlank() },
+        dob.takeIf { it.isNotBlank() }?.let { "জন্ম: $it" },
+        loc.takeIf { it.isNotBlank() },
+        rel.takeIf { it.isNotBlank() }
+    ).joinToString(" • ")
+}
 
 /** Respondent Signature Screen matched to Manual p.145 (left). */
 @Composable

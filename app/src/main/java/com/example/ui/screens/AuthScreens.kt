@@ -461,7 +461,7 @@ fun OtpVerificationScreen(
     }
 }
 
-/** Language Selection screen with Manual p.160 warning notice. */
+/** Language Selection screen with Manual p.160 warning notice & live preview. */
 @Composable
 fun LanguageSelectionScreen(
     onBack: () -> Unit,
@@ -469,54 +469,66 @@ fun LanguageSelectionScreen(
 ) {
     BackHandler { onBack() }
     var selected by remember { mutableStateOf("বাংলা") }
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        CensusTopBar(
-            title = "ভাষা নির্বাচন করুন",
-            showBack = true,
-            onBack = onBack,
-            includeStatusBarInset = true
-        )
+    val previewLang = remember(selected) { com.example.ui.i18n.AppLang.fromLabel(selected) }
+    androidx.compose.runtime.CompositionLocalProvider(com.example.ui.i18n.LocalAppLanguage provides previewLang) {
         Column(
             modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp)
-                .widthIn(max = 480.dp)
-                .align(Alignment.CenterHorizontally)
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
         ) {
-            TrainingBadgeRow()
-            Spacer(Modifier.height(10.dp))
-            WarningCalloutBox(
-                text = "সতর্কবার্তা (ম্যানুয়াল পৃ. ১৬০): একবার ভাষা নির্বাচন করলে তা আর পরিবর্তন করা যাবে না। সাবধানে নির্বাচন করুন।"
+            CensusTopBar(
+                title = com.example.ui.i18n.tr("ভাষা নির্বাচন করুন", "Select Language", "भाषा चुनें"),
+                showBack = true,
+                onBack = onBack,
+                includeStatusBarInset = true
             )
-            Spacer(Modifier.height(16.dp))
-            SectionCard(title = "অ্যাপের ভাষা বেছে নিন") {
-                CodeDirectories.appLanguages.forEach { lang ->
-                    ManualRadioRow(
-                        label = lang,
-                        selected = selected == lang,
-                        onClick = { selected = lang }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp)
+                    .widthIn(max = 480.dp)
+                    .align(Alignment.CenterHorizontally)
+            ) {
+                TrainingBadgeRow()
+                Spacer(Modifier.height(10.dp))
+                WarningCalloutBox(
+                    com.example.ui.i18n.tr(
+                        "সতর্কবার্তা (ম্যানুয়াল পৃ. ১৬০): একবার ভাষা নির্বাচন করলে তা আর পরিবর্তন করা যাবে না। সাবধানে নির্বাচন করুন।",
+                        "Warning (Manual p.160): Once selected, the app language cannot be changed. Please choose carefully.",
+                        "चेतावनी (मैनुअल पृ. 160): एक बार भाषा चुनने के बाद उसे बदला नहीं जा सकता। कृपया ध्यान से चुनें।"
+                    )
+                )
+                Spacer(Modifier.height(16.dp))
+                SectionCard(
+                    title = com.example.ui.i18n.tr("অ্যাপের ভাষা বেছে নিন", "Choose App Language", "ऐप की भाषा चुनें")
+                ) {
+                    CodeDirectories.appLanguages.forEach { lang ->
+                        ManualRadioRow(
+                            label = lang,
+                            selected = selected == lang,
+                            onClick = { selected = lang }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+                Button(
+                    onClick = { onConfirmLanguage(selected) },
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = CensusBluePrimary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("confirm_language_button")
+                ) {
+                    Text(
+                        com.example.ui.i18n.tr("নিশ্চিত করুন ও এগিয়ে যান", "Confirm & Continue", "पुष्टि करें और आगे बढ़ें"),
+                        style = MaterialTheme.typography.labelLarge
                     )
                 }
             }
-            Spacer(Modifier.height(20.dp))
-            Button(
-                onClick = { onConfirmLanguage(selected) },
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = CensusBluePrimary),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .testTag("confirm_language_button")
-            ) {
-                Text("নিশ্চিত করুন ও এগিয়ে যান", style = MaterialTheme.typography.labelLarge)
-            }
+            FooterBranding()
         }
-        FooterBranding()
     }
 }
 

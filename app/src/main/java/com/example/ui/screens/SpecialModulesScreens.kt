@@ -396,7 +396,11 @@ fun RevisionalRoundScreen(
                                     .padding(bottom = 8.dp)
                             ) {
                                 Column(modifier = Modifier.padding(12.dp)) {
-                                    Text(log.eventType, style = MaterialTheme.typography.labelLarge, color = CensusBluePrimary)
+                                    Text(
+                                        com.example.ui.i18n.AppStrings.revisionalEventLabel(log.eventType),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = CensusBluePrimary
+                                    )
                                     Text("কারণ: ${log.reason}", style = MaterialTheme.typography.bodySmall)
                                     if (log.note.isNotBlank()) Text("নোট: ${log.note}", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                                     Text(CodeDirectories.formatTimestamp(log.timestamp), style = MaterialTheme.typography.labelSmall, color = TextSecondary)

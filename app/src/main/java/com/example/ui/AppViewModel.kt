@@ -465,13 +465,88 @@ class AppViewModel @JvmOverloads constructor(
         return repository.nextNewCensusHouseNumber(ebId, acc.userId)
     }
 
+    fun refreshSelectedEb() {
+        viewModelScope.launch {
+            val acc = _currentAccount.value ?: return@launch
+            val eb = currentEb() ?: return@launch
+            val existingSe = selfEnumerations.value
+            if (existingSe.isEmpty()) {
+                // Seed one clearly-labeled local training SE record so trainees can practice Manual p.56/p.63 SE verification offline
+                val sampleSe = SelfEnumerationEntity(
+                    seId = "P2027TR0001",
+                    ebId = eb.ebId,
+                    ownerUserId = acc.userId,
+                    buildingNumber = "001",
+                    censusHouseNumber = "0001",
+                    headName = "প্রশিক্ষণ SE পরিবার (নমুনা)",
+                    memberCount = 3,
+                    verified = false,
+                    remarks = "অফলাইন ট্রেনিং অনুশীলনের নমুনা SE রেকর্ড"
+                )
+                repository.upsertSelfEnumeration(sampleSe)
+                showMessage("রিফ্রেশ সম্পন্ন: ১টি ট্রেনিং নমুনা SE আইডি (P2027TR0001) ডাউনলোড হয়েছে।")
+            } else {
+                showMessage("তালিকা রিফ্রেশ হয়েছে (${existingSe.size}টি SE আইডি সংরক্ষিত)।")
+            }
+        }
+    }
+
+    fun confirmMatchedSelfEnumeration(seId: String) {
+        viewModelScope.launch {
+            val acc = _currentAccount.value ?: return@launch
+            val ebId = _selectedEbId.value
+            if (ebId.isBlank()) return@launch
+            val normalized = seId.trim().uppercase()
+            val seExisting = repository.getSelfEnumeration(normalized, acc.userId)
+            val draft = _householdDraft.value
+            val existingHh = draft.existingHouseholdId?.let { repository.getHousehold(it, acc.userId) }
+            val entity = (existingHh ?: HouseholdEntity(
+                householdId = UUID.randomUUID().toString(),
+                ebId = ebId,
+                ownerUserId = acc.userId,
+                buildingNumber = draft.buildingNumber.ifBlank { seExisting?.buildingNumber.orEmpty() },
+                censusHouseNumber = draft.censusHouseNumber.ifBlank { seExisting?.censusHouseNumber.orEmpty() },
+                lineNumber = draft.lineNumber,
+                householdNumber = draft.householdNumber.ifBlank { "001" }
+            )).copy(
+                buildingNumber = draft.buildingNumber.ifBlank { seExisting?.buildingNumber.orEmpty() },
+                localAuthorityBuildingNo = draft.localAuthorityBuildingNo,
+                censusHouseNumber = draft.censusHouseNumber.ifBlank { seExisting?.censusHouseNumber.orEmpty() },
+                lineNumber = draft.lineNumber,
+                householdNumber = draft.householdNumber.ifBlank { "001" },
+                hloHeadName = draft.hloHeadName.ifBlank { seExisting?.headName.orEmpty() },
+                hloMemberCount = if (draft.hloMemberCount > 0) draft.hloMemberCount else (seExisting?.memberCount ?: 0),
+                presentUse = draft.presentUse,
+                currentMemberCount = seExisting?.memberCount ?: draft.currentMemberCount,
+                hamletLocality = draft.hamletLocality,
+                hasSelfEnumerated = true,
+                seId = normalized,
+                status = HouseholdEntity.STATUS_COMPLETE
+            )
+            repository.upsertHousehold(entity)
+            if (seExisting != null) {
+                repository.upsertSelfEnumeration(seExisting.copy(verified = true))
+            }
+            showMessage("SE আইডি ($normalized) যাচাই ও সাবমিট সম্পন্ন হয়েছে।")
+            navigateTo(AppRoute.EbDashboard, clearStack = true)
+        }
+    }
+
     fun saveNonResidentialOrVacantHousehold(draft: HouseholdDraft) {
         viewModelScope.launch {
             val acc = _currentAccount.value ?: return@launch
             val ebId = _selectedEbId.value
             if (ebId.isBlank()) return@launch
+            val hhId = draft.existingHouseholdId ?: UUID.randomUUID().toString()
+            // Clean up any orphan members if an occupied household was converted to vacant/non-residential
+            if (draft.existingHouseholdId != null) {
+                val oldMembers = repository.getMembersOnce(hhId, acc.userId)
+                for (m in oldMembers) {
+                    repository.deleteMemberHard(m, ebId)
+                }
+            }
             val entity = HouseholdEntity(
-                householdId = draft.existingHouseholdId ?: UUID.randomUUID().toString(),
+                householdId = hhId,
                 ebId = ebId,
                 ownerUserId = acc.userId,
                 buildingNumber = draft.buildingNumber,
@@ -562,11 +637,26 @@ class AppViewModel @JvmOverloads constructor(
         }
     }
 
+    private suspend fun syncHouseholdStatusAfterMemberChange(householdId: String, userId: String) {
+        val hh = repository.getHousehold(householdId, userId) ?: return
+        val activeMembers = repository.getMembersOnce(householdId, userId).filter { !it.isDeletedInRevisional }
+        val nextStatus = when {
+            activeMembers.isEmpty() || activeMembers.any { !it.isComplete } -> HouseholdEntity.STATUS_INCOMPLETE
+            hh.status == HouseholdEntity.STATUS_SYNCED || hh.status == HouseholdEntity.STATUS_VERIFIED -> HouseholdEntity.STATUS_COMPLETE
+            else -> hh.status
+        }
+        val nextCount = if (activeMembers.size > hh.currentMemberCount) activeMembers.size else hh.currentMemberCount
+        if (nextStatus != hh.status || nextCount != hh.currentMemberCount) {
+            repository.upsertHousehold(hh.copy(status = nextStatus, currentMemberCount = nextCount))
+        }
+    }
+
     // Members
     fun saveMember(member: HouseholdMemberEntity, afterSave: () -> Unit) {
         viewModelScope.launch {
             val ebId = _selectedEbId.value
             repository.upsertMember(member, ebId)
+            syncHouseholdStatusAfterMemberChange(member.householdId, member.ownerUserId)
             afterSave()
         }
     }
@@ -574,6 +664,7 @@ class AppViewModel @JvmOverloads constructor(
     fun deleteMember(member: HouseholdMemberEntity) {
         viewModelScope.launch {
             repository.deleteMemberHard(member, _selectedEbId.value)
+            syncHouseholdStatusAfterMemberChange(member.householdId, member.ownerUserId)
             showMessage("সদস্য মুছে ফেলা হয়েছে।")
         }
     }

@@ -133,6 +133,30 @@ fun CensusHouseEntryScreen(
             Spacer(Modifier.height(8.dp))
 
             SectionCard {
+                val existingCensusHouses = remember(existingHouseholds) {
+                    existingHouseholds.map { it.censusHouseNumber }.filter { it.isNotBlank() }.distinct().sorted()
+                }
+                fun applyMatchedHousehold(found: HouseholdEntity) {
+                    onDraftChange {
+                        it.copy(
+                            existingHouseholdId = found.householdId,
+                            buildingNumber = found.buildingNumber,
+                            censusHouseNumber = found.censusHouseNumber,
+                            lineNumber = found.lineNumber,
+                            householdNumber = found.householdNumber,
+                            hloActualUse = found.hloActualUse,
+                            hloMemberCount = found.hloMemberCount,
+                            hloHeadName = found.hloHeadName,
+                            presentUse = found.presentUse,
+                            currentMemberCount = found.currentMemberCount.coerceAtLeast(1),
+                            localAuthorityBuildingNo = found.localAuthorityBuildingNo,
+                            hamletLocality = found.hamletLocality
+                        )
+                    }
+                    errorMsg = null
+                }
+
+                // Search Method 1 (Manual p.61): By Head of Household Name
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = searchHead,
@@ -140,29 +164,14 @@ fun CensusHouseEntryScreen(
                         placeholder = { Text("পরিবারের প্রধানের নাম খুঁজুন") },
                         singleLine = true,
                         shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).testTag("search_head_input")
                     )
                     IconButton(onClick = {
                         val found = existingHouseholds.firstOrNull {
                             it.hloHeadName.contains(searchHead.trim(), ignoreCase = true) && searchHead.isNotBlank()
                         }
                         if (found != null) {
-                            onDraftChange {
-                                it.copy(
-                                    existingHouseholdId = found.householdId,
-                                    buildingNumber = found.buildingNumber,
-                                    censusHouseNumber = found.censusHouseNumber,
-                                    lineNumber = found.lineNumber,
-                                    householdNumber = found.householdNumber,
-                                    hloActualUse = found.hloActualUse,
-                                    hloMemberCount = found.hloMemberCount,
-                                    hloHeadName = found.hloHeadName,
-                                    presentUse = found.presentUse,
-                                    currentMemberCount = found.currentMemberCount.coerceAtLeast(1),
-                                    localAuthorityBuildingNo = found.localAuthorityBuildingNo,
-                                    hamletLocality = found.hamletLocality
-                                )
-                            }
+                            applyMatchedHousehold(found)
                         } else {
                             errorMsg = "এই নামে কোনো পূর্ববর্তী রেকর্ড পাওয়া যায়নি।"
                         }
@@ -172,7 +181,24 @@ fun CensusHouseEntryScreen(
                 }
                 Spacer(Modifier.height(10.dp))
 
-                // Building Number
+                // Search Method 2 (Manual p.61): Building Number (Dropdown if existing + manual input)
+                if (existingBuildings.isNotEmpty()) {
+                    ManualDropdown(
+                        label = "পূর্ববর্তী বাড়ির নম্বর থেকে খুঁজুন (ঐচ্ছিক)",
+                        selectedLabel = if (draft.buildingNumber in existingBuildings) draft.buildingNumber else "নির্বাচন করুন",
+                        options = existingBuildings,
+                        onSelected = { _, selectedBld ->
+                            val matches = existingHouseholds.filter { it.buildingNumber == selectedBld }
+                            if (matches.size == 1) {
+                                applyMatchedHousehold(matches.first())
+                            } else {
+                                onDraftChange { it.copy(buildingNumber = selectedBld, isNewBuilding = false) }
+                                errorMsg = null
+                            }
+                        }
+                    )
+                    Spacer(Modifier.height(6.dp))
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
                     ManualOutlinedField(
                         label = "বাড়ির নম্বর",
@@ -194,7 +220,24 @@ fun CensusHouseEntryScreen(
                 }
                 Spacer(Modifier.height(10.dp))
 
-                // Census House Number
+                // Search Method 3 (Manual p.61): Census House Number (Dropdown if existing + manual input)
+                if (existingCensusHouses.isNotEmpty()) {
+                    ManualDropdown(
+                        label = "পূর্ববর্তী সেন্সাস গৃহ নম্বর থেকে খুঁজুন (ঐচ্ছিক)",
+                        selectedLabel = if (draft.censusHouseNumber in existingCensusHouses) draft.censusHouseNumber else "নির্বাচন করুন",
+                        options = existingCensusHouses,
+                        onSelected = { _, selectedCh ->
+                            val matches = existingHouseholds.filter { it.censusHouseNumber == selectedCh }
+                            if (matches.size == 1) {
+                                applyMatchedHousehold(matches.first())
+                            } else {
+                                onDraftChange { it.copy(censusHouseNumber = selectedCh, isNewCensusHouse = false) }
+                                errorMsg = null
+                            }
+                        }
+                    )
+                    Spacer(Modifier.height(6.dp))
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
                     ManualOutlinedField(
                         label = "সেন্সাস গৃহ নম্বর",
@@ -451,12 +494,16 @@ fun SelfEnumerationScreen(
     draft: HouseholdDraft,
     seList: List<SelfEnumerationEntity>,
     onBack: () -> Unit,
-    onContinue: (hasSe: Boolean, seId: String) -> Unit
+    onContinue: (hasSe: Boolean, seId: String) -> Unit,
+    onConfirmMatchedSe: (seId: String) -> Unit = { seId -> onContinue(true, seId) }
 ) {
     BackHandler { onBack() }
     var hasSe by remember { mutableStateOf(draft.hasSelfEnumerated) }
     var seId by remember { mutableStateOf(draft.seId) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+    val matched = remember(seId, seList) {
+        seList.firstOrNull { it.seId.equals(seId.trim(), true) }
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         CensusTopBar("স্ব-গণনা (Self-Enumeration)", showBack = true, onBack = onBack, includeStatusBarInset = true)
@@ -505,15 +552,37 @@ fun SelfEnumerationScreen(
                     )
                     Spacer(Modifier.height(6.dp))
                     WarningCalloutBox("নিয়ম (পৃ. ৬৩): SE ID অবশ্যই 'P' অক্ষর দিয়ে শুরু হওয়া ১১ অক্ষরের হতে হবে।")
-                    val matched = seList.firstOrNull { it.seId.equals(seId.trim(), true) }
                     if (matched != null) {
-                        Spacer(Modifier.height(8.dp))
-                        Surface(color = CensusBlueLight, shape = RoundedCornerShape(6.dp), modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(10.dp)) {
-                                Text("SE রেকর্ড পাওয়া গেছে: ${matched.seId}", style = MaterialTheme.typography.labelLarge, color = CensusBluePrimary)
+                        Spacer(Modifier.height(10.dp))
+                        Surface(
+                            color = CensusBlueLight,
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, CensusBluePrimary),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("SE রেকর্ড পাওয়া গেছে: ${matched.seId}", style = MaterialTheme.typography.titleSmall, color = CensusBluePrimary)
+                                Text("বাড়ি: ${matched.buildingNumber} | গৃহ: ${matched.censusHouseNumber}", style = MaterialTheme.typography.bodySmall)
                                 Text("প্রধান: ${matched.headName} • সদস্য: ${matched.memberCount}", style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    text = "অবস্থা: ${if (matched.verified) "যাচাইকৃত ✓" else "যাচাই অপেক্ষমাণ"}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (matched.verified) SuccessGreen else CensusBluePrimary
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Button(
+                                    onClick = { onConfirmMatchedSe(matched.seId) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("se_confirm_submit_button")
+                                ) {
+                                    Text("তথ্য নিশ্চিত ও সাবমিট করুন (পৃ. ৬৩)")
+                                }
                             }
                         }
+                    } else if (AuthCrypto.isValidSeId(seId)) {
+                        Spacer(Modifier.height(8.dp))
+                        WarningCalloutBox("এই SE ID-টি ডাউনলোড করা তালিকায় মেলেনি — এগিয়ে গেলে নতুন SE রেকর্ড হিসেবে নথিভুক্ত হবে।")
                     }
                 }
 
@@ -538,7 +607,7 @@ fun SelfEnumerationScreen(
                         }
                     },
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("se_continue_button")
-                ) { Text("এগিয়ে যান") }
+                ) { Text(if (hasSe && matched != null) "সম্পাদনা / Q1–Q6" else "এগিয়ে যান") }
             }
         }
     }

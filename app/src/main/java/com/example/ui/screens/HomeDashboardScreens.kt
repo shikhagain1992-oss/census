@@ -83,6 +83,8 @@ import com.example.ui.components.SectionCard
 import com.example.ui.components.SignaturePadCanvas
 import com.example.ui.components.TrainingBadgeRow
 import com.example.ui.components.WarningCalloutBox
+import com.example.ui.i18n.AppStrings
+import com.example.ui.i18n.tr
 import com.example.ui.theme.AlertRed
 import com.example.ui.theme.AlertRedBg
 import com.example.ui.theme.BorderNeutral
@@ -111,7 +113,7 @@ fun EbLocationHomeScreen(
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         CensusTopBar(
-            title = "জনসংখ্যা গণনা প্রশিক্ষণ - ২০২৭",
+            title = AppStrings.appHeaderTitle(),
             showMenu = true,
             onMenu = onOpenMenu,
             showRefresh = true,
@@ -175,12 +177,12 @@ fun EbLocationHomeScreen(
                 }
 
                 Spacer(Modifier.height(12.dp))
-                SectionCard(title = "সংক্ষিপ্ত গৃহ তালিকা (AHL) অনুযায়ী") {
-                    AhlStatBox("জনসংখ্যা", (selectedEb?.ahlPopulation ?: 0).toString())
+                SectionCard(title = tr("সংক্ষিপ্ত গৃহ তালিকা (AHL) অনুযায়ী", "As per Abridged House List (AHL)", "संक्षिप्त गृह सूची (AHL) के अनुसार")) {
+                    AhlStatBox(tr("জনসংখ্যা", "Population", "जनसंख्या"), (selectedEb?.ahlPopulation ?: 0).toString())
                     Spacer(Modifier.height(8.dp))
-                    AhlStatBox("সেন্সাস গৃহের সংখ্যা", (selectedEb?.ahlCensusHouses ?: 0).toString())
+                    AhlStatBox(tr("সেন্সাস গৃহের সংখ্যা", "Census Houses", "जनगणना मकानों की संख्या"), (selectedEb?.ahlCensusHouses ?: 0).toString())
                     Spacer(Modifier.height(8.dp))
-                    AhlStatBox("পরিবার সংখ্যা", (selectedEb?.ahlHouseholds ?: 0).toString())
+                    AhlStatBox(tr("পরিবার সংখ্যা", "Households", "परिवारों की संख्या"), (selectedEb?.ahlHouseholds ?: 0).toString())
                 }
 
                 Spacer(Modifier.height(16.dp))
@@ -193,7 +195,10 @@ fun EbLocationHomeScreen(
                         .heightIn(min = 50.dp)
                         .testTag("start_enumeration_button")
                 ) {
-                    Text("জনসংখ্যা গণনা শুরু করুন", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        tr("জনসংখ্যা গণনা শুরু করুন", "Start Enumeration", "जनगणना शुरू करें"),
+                        style = MaterialTheme.typography.titleSmall
+                    )
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -400,23 +405,64 @@ fun EbDashboardScreen(
 
             // Exact 2x4 Grid from p.56 screenshot
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DashboardGridCard(Icons.Default.GroupAdd, "পরিবারের তথ্য পূরণ", Color(0xFF1565C0), Modifier.weight(1f).testTag("dash_add_hh"), onNewHousehold)
-                DashboardGridCard(Icons.Default.EditNote, "তথ্য আপডেট করুন", Color(0xFFEF6C00), Modifier.weight(1f).testTag("dash_update_data")) { onNavigate(AppRoute.HouseholdListUpdate) }
+                DashboardGridCard(
+                    Icons.Default.GroupAdd,
+                    tr("পরিবারের তথ্য পূরণ", "Fill Household Data", "परिवार का विवरण भरें"),
+                    Color(0xFF1565C0),
+                    Modifier.weight(1f).testTag("dash_add_hh"),
+                    onNewHousehold
+                )
+                DashboardGridCard(
+                    Icons.Default.EditNote,
+                    tr("তথ্য আপডেট করুন", "Update Data", "डेटा अपडेट करें"),
+                    Color(0xFFEF6C00),
+                    Modifier.weight(1f).testTag("dash_update_data")
+                ) { onNavigate(AppRoute.HouseholdListUpdate) }
             }
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DashboardGridCard(Icons.Default.Summarize, "সারাংশ দেখুন", Color(0xFF2E7D32), Modifier.weight(1f).testTag("dash_summary")) { onNavigate(AppRoute.EbSummary) }
-                DashboardGridCard(Icons.Default.PendingActions, "বাকি থাকা কাজের সারাংশ", Color(0xFF6A1B9A), Modifier.weight(1f).testTag("dash_pending")) { onNavigate(AppRoute.RemainingWorkSummary) }
+                DashboardGridCard(
+                    Icons.Default.Summarize,
+                    tr("সারাংশ দেখুন", "View Summary", "सारांश देखें"),
+                    Color(0xFF2E7D32),
+                    Modifier.weight(1f).testTag("dash_summary")
+                ) { onNavigate(AppRoute.EbSummary) }
+                DashboardGridCard(
+                    Icons.Default.PendingActions,
+                    tr("বাকি থাকা কাজের সারাংশ", "Pending Work Summary", "लंबित कार्य सारांश"),
+                    Color(0xFF6A1B9A),
+                    Modifier.weight(1f).testTag("dash_pending")
+                ) { onNavigate(AppRoute.RemainingWorkSummary) }
             }
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DashboardGridCard(Icons.Default.Sync, "সিঙ্ক করুন", Color(0xFF00838F), Modifier.weight(1f).testTag("dash_sync")) { onNavigate(AppRoute.SyncScreen) }
-                DashboardGridCard(Icons.Default.TaskAlt, "সম্পূর্ণ হিসেবে চিহ্নিত করুন", Color(0xFF558B2F), Modifier.weight(1f).testTag("dash_mark_complete")) { onNavigate(AppRoute.MarkComplete) }
+                DashboardGridCard(
+                    Icons.Default.Sync,
+                    tr("সিঙ্ক করুন", "Sync Data", "सिंक करें"),
+                    Color(0xFF00838F),
+                    Modifier.weight(1f).testTag("dash_sync")
+                ) { onNavigate(AppRoute.SyncScreen) }
+                DashboardGridCard(
+                    Icons.Default.TaskAlt,
+                    tr("সম্পূর্ণ হিসেবে চিহ্নিত করুন", "Mark EB Complete", "पूर्ण चिह्नित करें"),
+                    Color(0xFF558B2F),
+                    Modifier.weight(1f).testTag("dash_mark_complete")
+                ) { onNavigate(AppRoute.MarkComplete) }
             }
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DashboardGridCard(Icons.Default.NightShelter, "গৃহহীন পরিবারের গণনা", Color(0xFFD84315), Modifier.weight(1f).testTag("dash_houseless")) { onNavigate(AppRoute.Houseless) }
-                DashboardGridCard(Icons.Default.PublishedWithChanges, "সংশোধনী পর্বের গণনা", Color(0xFF4527A0), Modifier.weight(1f).testTag("dash_revisional")) { onNavigate(AppRoute.RevisionalRound) }
+                DashboardGridCard(
+                    Icons.Default.NightShelter,
+                    tr("গৃহহীন পরিবারের গণনা", "Houseless Enumeration", "बेघर परिवारों की गणना"),
+                    Color(0xFFD84315),
+                    Modifier.weight(1f).testTag("dash_houseless")
+                ) { onNavigate(AppRoute.Houseless) }
+                DashboardGridCard(
+                    Icons.Default.PublishedWithChanges,
+                    tr("সংশোধনী পর্বের গণনা", "Revisional Round", "संशोधन दौर"),
+                    Color(0xFF4527A0),
+                    Modifier.weight(1f).testTag("dash_revisional")
+                ) { onNavigate(AppRoute.RevisionalRound) }
             }
             Spacer(Modifier.height(16.dp))
             FooterBranding()
@@ -462,6 +508,7 @@ private fun DashboardGridCard(
 @Composable
 fun HouseholdListUpdateScreen(
     households: List<HouseholdEntity>,
+    members: List<HouseholdMemberEntity> = emptyList(),
     onBack: () -> Unit,
     onAddNew: () -> Unit,
     onEditHousehold: (HouseholdEntity) -> Unit,
@@ -472,52 +519,75 @@ fun HouseholdListUpdateScreen(
     var search by remember { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<HouseholdEntity?>(null) }
 
-    val filtered = remember(households, search) {
+    val membersByHh = remember(members) {
+        members.filter { !it.isDeletedInRevisional }.groupBy { it.householdId }
+    }
+    val filtered = remember(households, membersByHh, search) {
         if (search.isBlank()) households
-        else households.filter {
-            it.buildingNumber.contains(search, true) ||
-                it.censusHouseNumber.contains(search, true) ||
-                it.hloHeadName.contains(search, true) ||
-                it.respondentName.contains(search, true)
+        else households.filter { hh ->
+            val headName = membersByHh[hh.householdId]?.firstOrNull { it.q2RelationshipCode == "01" }?.q1Name.orEmpty()
+            hh.buildingNumber.contains(search, true) ||
+                hh.censusHouseNumber.contains(search, true) ||
+                hh.lineNumber.contains(search, true) ||
+                hh.householdNumber.contains(search, true) ||
+                hh.hloHeadName.contains(search, true) ||
+                hh.respondentName.contains(search, true) ||
+                headName.contains(search, true)
         }
     }
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        CensusTopBar("তথ্য আপডেট করুন (পরিবার তালিকা)", showBack = true, onBack = onBack, includeStatusBarInset = true)
+        CensusTopBar(
+            tr("তথ্য আপডেট করুন (পরিবার তালিকা)", "Update Data (Household List)", "डेटा अपडेट करें (परिवार सूची)"),
+            showBack = true,
+            onBack = onBack,
+            includeStatusBarInset = true
+        )
         Column(modifier = Modifier.weight(1f).padding(14.dp).widthIn(max = 600.dp).align(Alignment.CenterHorizontally)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 ManualOutlinedField(
                     label = "",
                     value = search,
                     onValueChange = { search = it },
-                    placeholder = "বাড়ি/সেন্সাস গৃহ/প্রধানের নাম খুঁজুন",
+                    placeholder = tr(
+                        "বাড়ি/সেন্সাস গৃহ/লাইন/পরিবার/প্রধানের নাম খুঁজুন",
+                        "Search building/house/line/HH/head",
+                        "मकान/लाइन/परिवार/मुखिया खोजें"
+                    ),
                     modifier = Modifier.weight(1f)
                 )
                 Button(
                     onClick = onAddNew,
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.heightIn(min = 52.dp)
-                ) { Text("+ নতুন") }
+                ) { Text(tr("+ নতুন", "+ New", "+ नया")) }
             }
             Spacer(Modifier.height(10.dp))
             if (filtered.isEmpty()) {
                 SectionCard {
-                    Text("কোনো পরিবার নথিভুক্ত নেই। \"পরিবারের তথ্য পূরণ\" থেকে নতুন পরিবার যোগ করুন।", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                    Text(
+                        tr(
+                            "কোনো পরিবার নথিভুক্ত নেই। \"পরিবারের তথ্য পূরণ\" থেকে নতুন পরিবার যোগ করুন।",
+                            "No households found. Add a household from \"Fill Household Data\".",
+                            "कोई परिवार नहीं मिला। नया परिवार जोड़ें।"
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary
+                    )
                 }
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(filtered, key = { it.householdId }) { hh ->
+                        val hhActiveMembers = membersByHh[hh.householdId].orEmpty()
+                        val displayHead = hh.hloHeadName.ifBlank {
+                            hhActiveMembers.firstOrNull { it.q2RelationshipCode == "01" }?.q1Name.orEmpty()
+                        }
                         val statusColor = when (hh.status) {
                             HouseholdEntity.STATUS_VERIFIED, HouseholdEntity.STATUS_SYNCED -> SuccessGreen
                             HouseholdEntity.STATUS_COMPLETE -> CensusBluePrimary
                             else -> AlertRed
                         }
-                        val statusText = when (hh.status) {
-                            HouseholdEntity.STATUS_VERIFIED -> "যাচাইকৃত"
-                            HouseholdEntity.STATUS_SYNCED -> "সিঙ্কড"
-                            HouseholdEntity.STATUS_COMPLETE -> "সম্পূর্ণ"
-                            else -> "অসম্পূর্ণ"
-                        }
+                        val statusText = AppStrings.householdStatusLabel(hh.status)
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             color = SurfaceWhite,
@@ -533,9 +603,14 @@ fun HouseholdListUpdateScreen(
                                     }
                                 }
                                 Spacer(Modifier.height(4.dp))
-                                Text("ব্যবহার: ${hh.presentUse} • সদস্য: ${hh.currentMemberCount}", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                                if (hh.hloHeadName.isNotBlank()) {
-                                    Text("প্রধান: ${hh.hloHeadName}", style = MaterialTheme.typography.bodySmall, color = TextPrimary)
+                                val memberCountLabel = if (hhActiveMembers.size != hh.currentMemberCount && hh.presentUse !in listOf("অ-বাসগৃহ", "খালি", "তালাবদ্ধ", "ধ্বংসপ্রাপ্ত")) {
+                                    "সদস্য: ${hhActiveMembers.size}/${hh.currentMemberCount}"
+                                } else {
+                                    "সদস্য: ${hhActiveMembers.size.takeIf { it > 0 } ?: hh.currentMemberCount}"
+                                }
+                                Text("ব্যবহার: ${hh.presentUse} • $memberCountLabel", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                if (displayHead.isNotBlank()) {
+                                    Text("প্রধান: $displayHead", style = MaterialTheme.typography.bodySmall, color = TextPrimary)
                                 }
                                 if (hh.seId.isNotBlank()) {
                                     Text("SE ID: ${hh.seId}", style = MaterialTheme.typography.labelSmall, color = CensusBluePrimary)
@@ -545,11 +620,11 @@ fun HouseholdListUpdateScreen(
                                     OutlinedButton(onClick = { onEditHousehold(hh) }, modifier = Modifier.heightIn(min = 48.dp)) {
                                         Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(4.dp))
-                                        Text("গৃহ বিবরণ")
+                                        Text(tr("গৃহ বিবরণ", "House Details", "मकान विवरण"))
                                     }
                                     if (hh.presentUse !in listOf("অ-বাসগৃহ", "খালি", "তালাবদ্ধ", "ধ্বংসপ্রাপ্ত")) {
                                         Button(onClick = { onOpenMembers(hh.householdId) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                                            Text("সদস্য (${hh.currentMemberCount})")
+                                            Text("${tr("সদস্য", "Members", "सदस्य")} (${hhActiveMembers.size}/${hh.currentMemberCount})")
                                         }
                                     }
                                     IconButton(onClick = { deleteTarget = hh }) {

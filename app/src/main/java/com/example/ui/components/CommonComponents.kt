@@ -85,6 +85,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.reference.CodeOption
+import com.example.ui.i18n.AppStrings
+import com.example.ui.i18n.tr
 import com.example.ui.theme.AlertRed
 import com.example.ui.theme.BorderNeutral
 import com.example.ui.theme.CensusBlueLight
@@ -106,7 +108,7 @@ fun TrainingSimulatorBanner(modifier: Modifier = Modifier) {
         color = TrainingBannerBg
     ) {
         Text(
-            text = stringResource(R.string.training_simulator_banner),
+            text = AppStrings.simBanner(),
             color = SurfaceWhite,
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
             textAlign = TextAlign.Center,
@@ -312,7 +314,7 @@ fun WarningCalloutBox(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun ConfidentialBadge() {
     Text(
-        text = "পূরণ করার পর গোপনীয় (ট্রেনিং রেকর্ড)",
+        text = AppStrings.confidentialBadge(),
         color = AlertRed,
         style = MaterialTheme.typography.labelLarge,
         textAlign = TextAlign.Center,
@@ -337,13 +339,13 @@ fun MemberHeaderStrip(censusHouseNo: String, serialNo: Int, name: String) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
-                Text("সেন্সাস গৃহ নম্বর", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                Text(tr("সেন্সাস গৃহ নম্বর", "Census House No.", "जनगणना मकान नं."), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                 Text(censusHouseNo.ifBlank { "—" }, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text("সদস্য", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                Text(tr("সদস্য", "Member", "सदस्य"), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                 Text(
-                    "$serialNo - ${name.ifBlank { "নাম নেই" }}",
+                    "$serialNo - ${name.ifBlank { tr("নাম নেই", "No Name", "नाम नहीं") }}",
                     style = MaterialTheme.typography.titleSmall,
                     color = CensusBluePrimary,
                     maxLines = 1,
@@ -792,7 +794,7 @@ fun BottomThreeButtonBar(
                     .heightIn(min = 48.dp)
                     .testTag("nav_previous_button")
             ) {
-                Text("পিছিয়ে যান", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                Text(AppStrings.previous(), style = MaterialTheme.typography.labelLarge, maxLines = 1)
             }
             Button(
                 onClick = onDirectJump,
@@ -804,7 +806,7 @@ fun BottomThreeButtonBar(
                     .heightIn(min = 48.dp)
                     .testTag("nav_direct_jump_button")
             ) {
-                Text("সরাসরি যান", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                Text(AppStrings.directJump(), style = MaterialTheme.typography.labelLarge, maxLines = 1)
             }
             Button(
                 onClick = onNext,
@@ -931,7 +933,7 @@ fun SignaturePadCanvas(
     ) {
         if (paths.isEmpty() && currentStroke.isEmpty()) {
             Text(
-                text = "এখানে আঙুল দিয়ে স্বাক্ষর করুন",
+                text = tr("এখানে আঙুল দিয়ে স্বাক্ষর করুন", "Sign here with your finger", "यहाँ उंगली से हस्ताक्षर करें"),
                 color = TextSecondary.copy(alpha = 0.6f),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.align(Alignment.Center)
@@ -967,7 +969,7 @@ fun FooterBranding(modifier: Modifier = Modifier) {
         HorizontalDivider(color = BorderNeutral.copy(alpha = 0.6f))
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "স্বাধীন ট্রেনিং সিমুলেটর • কোনো সরকারি সার্ভারের সাথে সংযুক্ত নয়",
+            text = AppStrings.footerLine(),
             style = MaterialTheme.typography.labelSmall,
             color = TextSecondary,
             textAlign = TextAlign.Center
@@ -986,23 +988,15 @@ fun DirectJumpDialog(
     onDismiss: () -> Unit,
     onJumpToStep: (Int) -> Unit
 ) {
-    val sections = listOf(
-        0 to "প্রশ্ন ৭–৯: স্বামী/স্ত্রী, জাতীয়তা ও ধর্ম",
-        1 to "প্রশ্ন ১০: তফশীলি জাতি (SC) / উপজাতি (ST) / জাতি",
-        2 to "প্রশ্ন ১১–১২: পিতা ও মাতার বিবরণ",
-        3 to "প্রশ্ন ১৩–১৪: প্রতিবন্ধকতা ও ভাষা",
-        4 to "প্রশ্ন ১৫–১৭: সাক্ষরতা ও শিক্ষা",
-        5 to "প্রশ্ন ১৮–২২: অর্থনৈতিক কাজ, পেশা ও শিল্প",
-        6 to "প্রশ্ন ২৩–২৫: অ-অর্থনৈতিক কাজ ও যাতায়াত",
-        7 to "প্রশ্ন ২৬–২৯: জন্মস্থান ও স্থানান্তর",
-        8 to "প্রশ্ন ৩০: স্থায়ী বাসস্থানের ঠিকানা",
-        9 to "প্রশ্ন ৩১–৩৩: প্রজনন সংক্রান্ত তথ্য",
-        10 to "প্রশ্ন ৩৪–৩৬: কোভিড-১৯, ব্যাঙ্ক ও মোবাইল",
-        11 to "প্রশ্ন ৩৭–৪০: আধার, ভোটার, পাসপোর্ট ও লাইসেন্স"
-    )
+    val sections = (0..11).map { step -> step to AppStrings.stepSubtitle(step) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("সরাসরি যান (প্রশ্ন বিভাগ নির্বাচন)", style = MaterialTheme.typography.titleMedium) },
+        title = {
+            Text(
+                tr("সরাসরি যান (প্রশ্ন বিভাগ নির্বাচন)", "Direct Jump (Select Section)", "सीधे जाएं (अनुभाग चुनें)"),
+                style = MaterialTheme.typography.titleMedium
+            )
+        },
         text = {
             LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
                 items(sections) { (step, title) ->
@@ -1030,7 +1024,7 @@ fun DirectJumpDialog(
             }
         },
         confirmButton = {
-            OutlinedButton(onClick = onDismiss) { Text("বন্ধ করুন") }
+            OutlinedButton(onClick = onDismiss) { Text(AppStrings.close()) }
         }
     )
 }
